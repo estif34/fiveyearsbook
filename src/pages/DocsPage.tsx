@@ -7,30 +7,9 @@ import { LogoWordmark, ThemeToggle } from '../components/Logo';
 import { AppLink, SmartLink } from '../components/AppLink';
 import { appTarget, GITHUB_URL } from '../lib/urls';
 
-// Import canonical Markdown documentation directly from /docs at build time.
-// Single source of truth: GitHub /docs/*.md and the /docs website never diverge.
-const rawDocs = import.meta.glob('../../docs/*.md', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+import { getDocList } from '../lib/docMeta';
 
-interface DocEntry {
-  slug: string;
-  filename: string;
-  title: string;
-  body: string;
-}
-
-function buildDocList(): DocEntry[] {
-  return Object.entries(rawDocs)
-    .map(([path, body]) => {
-      const filename = path.split('/').pop() || path;
-      const slug = filename.replace(/\.md$/, '');
-      const headingMatch = body.match(/^#\s+(.+)$/m);
-      const title = headingMatch ? headingMatch[1].replace(/[*_`]/g, '').trim() : slug;
-      return { slug, filename, title, body };
-    })
-    .sort((a, b) => a.slug.localeCompare(b.slug));
-}
-
-const DOCS = buildDocList();
+const DOCS = getDocList();
 
 export function DocsPage() {
   const { slug } = useParams<{ slug?: string }>();

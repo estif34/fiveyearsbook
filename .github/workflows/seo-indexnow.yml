@@ -1,0 +1,41 @@
+name: IndexNow SEO Submission
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    name: Submit URLs to IndexNow (Bing / Yandex)
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Submit public URLs to IndexNow once deployed
+        run: |
+          # Retry while Git integration deploy finishes publishing the key file (up to ~4 min).
+          for i in $(seq 1 24); do
+            OUT=$(node scripts/indexnow.mjs 2>&1 || true)
+            echo "$OUT"
+            if echo "$OUT" | grep -Eq "IndexNow response: (200|202)"; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "IndexNow not accepted yet — can be triggered manually via workflow_dispatch."
+          exit 0

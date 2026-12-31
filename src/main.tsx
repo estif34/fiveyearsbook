@@ -10,6 +10,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { JournalProvider } from './context/JournalContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { SeoManager } from './components/SeoManager';
 import App from './App';
 import { getBasePath, isAppSubdomain } from './lib/urls';
 import { initPwaListeners } from './lib/installPrompt';
@@ -38,6 +39,7 @@ createRoot(rootEl).render(
         <ToastProvider>
           <ErrorBoundary>
           <JournalProvider>
+            <SeoManager />
             <App />
           </JournalProvider>
           </ErrorBoundary>

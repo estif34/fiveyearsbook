@@ -190,6 +190,34 @@ Issue a certificate covering all hostnames with Certbot:
 certbot --nginx -d fiveyearsbook.com -d www.fiveyearsbook.com -d app.fiveyearsbook.com
 ```
 
+## Search engine indexing (SEO)
+
+Fiveyearsbook prerenders public pages to static HTML at build time and automates sitemaps and IndexNow, but **new domains must still be submitted to Google Search Console and Bing Webmaster Tools** before Google indexes them.
+
+### What is built in
+
+- **Static HTML prerendering (`scripts/prerender.mjs` + `scripts/ssr-entry.tsx`):** runs automatically at the end of `npm run build` using Vite SSR + React `renderToStaticMarkup` (pure Node, no Chromium required on build servers). Outputs:
+  - `dist/index.html` — full static landing HTML with `Five-Year Journal` & `Diary` in `<title>`, canonical `https://fiveyearsbook.com/`, meta description, Open Graph & Twitter tags, `og:image` (`public/og-image.png`, 1200×630 generated via `npm run generate:og`), and `SoftwareApplication` + `WebSite` JSON-LD.
+  - `dist/docs.html` and `dist/docs/<slug>.html` — each of the 9 documentation chapters as static crawlable HTML with per-page `<title>`, description, and canonical `https://fiveyearsbook.com/docs/<slug>`. Also `dist/sitemap.xml` listing all public canonical URLs.
+  - Pre-paint inline script in `index.html` clears prerendered markup synchronously if HTML is served via SPA fallback for `/app` or `app.*` hosts (no flash of landing on app screens). Client `createRoot` then mounts the live interactive app.
+- **Route-aware metadata (`src/components/SeoManager.tsx`):** keeps title, description, canonical, and Open Graph tags synced on SPA navigation, and forces `noindex, nofollow` on `/app` routes and `app.*` subdomains (private journal screens never index).
+- **IndexNow (`scripts/indexnow.mjs` + `.github/workflows/seo-indexnow.yml`):** on pushes to `main`, GitHub Actions submits the sitemap URLs to IndexNow (Bing, Yandex, partners) once the verification key file `public/<key>.txt` is live. Run manually with `node scripts/indexnow.mjs` or `workflow_dispatch`.
+
+### Required owner steps to get indexed on Google & Bing
+
+Code alone cannot add a new domain to Google's index. Do these once:
+
+1. **Google Search Console** — visit [search.google.com/search-console](https://search.google.com/search-console):
+   - **Add property → Domain** → enter `fiveyearsbook.com` (covers root, `www`, and `app`).
+   - Google gives a **TXT verification record**. In Cloudflare dashboard go to **Account Home → `fiveyearsbook.com` → DNS → Records → Add record**: Type **`TXT`**, Name **`@`**, Content = the verification value Google gave you. Save.
+   - Back in Search Console click **Verify** (DNS TXT may take a minute to propagate).
+   - Left menu → **Sitemaps** → enter `sitemap.xml` → **Submit**.
+   - Top **URL Inspection** bar → paste `https://fiveyearsbook.com/` → **Request Indexing**. Repeat for `https://fiveyearsbook.com/docs/01-introduction` and `https://fiveyearsbook.com/docs/05-backups-and-data`.
+2. **Bing Webmaster Tools** — visit [bing.com/webmasters](https://www.bing.com/webmasters):
+   - Sign in and choose **Import from Google Search Console** (one-click import of verified domain & sitemaps). Bing indexing also powers DuckDuckGo and Yahoo results, and our IndexNow workflow feeds Bing automatically.
+
+**Check indexing status:** search `site:fiveyearsbook.com` on Google. Brand-name queries (`"fiveyearsbook"`) typically index within hours to a few days after `Request Indexing`; broad keywords (`"five year journal"`) are competitive and depend on content and backlinks over weeks.
+
 ## GitHub Pages (preview mirror)
 
 `.github/workflows/deploy-pages.yml` automatically publishes to GitHub Pages on pushes to `main`:

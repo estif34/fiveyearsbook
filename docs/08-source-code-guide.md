@@ -46,6 +46,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, a
 | `vault.ts` | Encrypted Vault envelope (`FYBV1` magic + salt + IV + AES-GCM ciphertext), PBKDF2 key derivation (`deriveVaultKey`), blob encrypt/decrypt, PIN hashing/verification, `VaultConfig` localStorage helpers | `encryptBlobWithKey`, `decryptBlobWithKey`, `deriveVaultKey`, `hashPin`, `verifyPin`, `isVaultBlob`, `readVaultConfig`, `writeVaultConfig`, `VAULT_ITERATIONS` |
 | `storageHealth.ts` | `navigator.storage.persisted`/`persist`/`estimate` helpers and byte formatting | `getStorageHealth`, `requestPersistentStorage`, `formatBytes` |
 | `systemBars.ts` | Replaces `<meta name="theme-color">` and `<meta name="color-scheme">` nodes on light/dark switches so Android Chrome repaints system navigation bars | `applySystemBarsTheme` |
+| `docMeta.ts` | Shared docs metadata list (`getDocList()` title/description/slug from `docs/*.md`) and `LANDING_SEO` used by both `DocsPage` and SEO | `getDocList`, `LANDING_SEO`, `canonicalForDoc` |
 | `shortcuts.ts` | Keyboard shortcut metadata (single source) | `SHORTCUT_GROUPS` |
 | `hooks.ts` | Cross-host navigation hook | `useOpenLogDate`, `escapeRegExp` |
 
@@ -64,6 +65,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, a
 | `EntryEditor.tsx` | Entry editor: auto-sizing serif textarea, mood buttons, tags, prompt chip, `localStorage` drafts, keyboard save shortcuts |
 | `EntryCard.tsx` | Entry display with inline edit toggle, delete confirmation modal, tag links, optional highlight (`highlightQuery` / `highlightTerms`) |
 | `Heatmap.tsx` | GitHub-style heatmap grid with month labels, legend, and tooltip |
+| `SeoManager.tsx` | Route-aware title, meta description, canonical URL, Open Graph and `robots` meta updater (always `noindex` on app routes). Mounted inside `BrowserRouter` in `main.tsx`. |
 | `ErrorBoundary.tsx` | React error boundary — recovery UI with Reload and optional emergency `.zip` download from live DB (wraps `JournalProvider` children and outer providers). |
 | `StorageWarningBanner.tsx` | Persistent warning when IndexedDB is blocked and storage falls back to RAM, with one-click `.zip` backup download. |
 | `Modal.tsx` | Accessible dialog: focus trap, Escape close, focus restore, scroll lock |
@@ -139,6 +141,10 @@ Schema versions are tracked with `PRAGMA user_version` (`CURRENT_SCHEMA_VERSION`
 
 - Edit SVG geometry in `src/components/Logo.tsx`, `public/favicon.svg`, and `penInner()` in `scripts/generate-icons.mjs` (keep them identical).
 - Run `node scripts/generate-icons.mjs` and `npm run screenshots` so PNG icons and README images stay current.
+
+## SEO build pipeline
+
+`npm run build` runs `tsc --noEmit`, `vite build`, and `node scripts/prerender.mjs` (Vite SSR `ssrLoadModule` on `scripts/ssr-entry.tsx` → static `index.html`, `docs.html`, `docs/*.html`, `sitemap.xml`). Canonical origin comes from `VITE_MAIN_DOMAIN` (default `https://fiveyearsbook.com`) so GitHub Pages mirrors canonicalize to the production domain. Keep `SeoManager` and prerender canonical formats consistent when adding public pages.
 
 ## Testing approach
 

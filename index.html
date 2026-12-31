@@ -3,16 +3,77 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Fiveyearsbook — Five years of your life, on one page</title>
+    <title>Fiveyearsbook — Free Five-Year Journal &amp; Diary App</title>
     <meta
       name="description"
-      content="Fiveyearsbook is a local-first five-year journal. Write a little today, read five years at once tomorrow, and keep full ownership with SQLite .zip backups."
+      content="Free, open-source five-year journal and diary app. Write a line a day, see five years on one page, with AES-256 encryption and SQLite backups."
     />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://fiveyearsbook.com/" />
+    <meta name="author" content="estif34" />
     <meta name="theme-color" content="#f6f2ea" />
-    <meta property="og:title" content="Fiveyearsbook" />
-    <meta property="og:description" content="Five years pass quietly. Read them all on one page." />
+    <meta property="og:site_name" content="Fiveyearsbook" />
+    <meta property="og:title" content="Fiveyearsbook — Free Five-Year Journal &amp; Diary App" />
+    <meta
+      property="og:description"
+      content="Write a line today, read five years side by side. Free, local-first five-year journal with encrypted backups, prompts, and analytics — no account needed."
+    />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://fiveyearsbook.com/" />
+    <meta property="og:image" content="https://fiveyearsbook.com/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Fiveyearsbook — free five-year journal app with a five-year spread preview" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Fiveyearsbook — Free Five-Year Journal &amp; Diary App" />
+    <meta
+      name="twitter:description"
+      content="Write a line today, read five years on one page. Local-first five-year journal with encrypted SQLite backups — free and open source."
+    />
+    <meta name="twitter:image" content="https://fiveyearsbook.com/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "Fiveyearsbook",
+            "url": "https://fiveyearsbook.com/",
+            "applicationCategory": "LifestyleApplication",
+            "operatingSystem": "Web, Android, iOS, Windows, macOS, Linux",
+            "description": "Free, open-source, local-first five-year journal and diary app. Write one line a day and compare five years on one page, with recurring prompts, fuzzy search, analytics, encrypted SQLite backups, and offline PWA support.",
+            "license": "https://opensource.org/licenses/MIT",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "Five-year log on one page",
+              "Configurable start year",
+              "366 recurring daily prompts",
+              "Fuzzy typo-tolerant search",
+              "Streaks, ISO weeks and heatmaps",
+              "AES-256 encrypted vault and backups",
+              "Local-first offline PWA"
+            ],
+            "author": {
+              "@type": "Organization",
+              "name": "Fiveyearsbook",
+              "url": "https://fiveyearsbook.com/"
+            },
+            "sameAs": ["https://github.com/estif34/fiveyearsbook"]
+          },
+          {
+            "@type": "WebSite",
+            "name": "Fiveyearsbook",
+            "url": "https://fiveyearsbook.com/",
+            "inLanguage": "en"
+          }
+        ]
+      }
+    </script>
     <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
     <link rel="manifest" href="%BASE_URL%manifest.webmanifest" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
@@ -60,6 +121,23 @@
           document.documentElement.dataset.accent = (parsed && parsed.accent) || 'teal';
           var fs = parsed ? parsed.fontSize : oldFont;
           if (fs) document.documentElement.dataset.fontSize = fs;
+
+          // Force noindex on private app routes and app subdomains even before JS bundle runs.
+          var manifestLink = document.querySelector('link[rel="manifest"]');
+          var basePath = '/';
+          if (manifestLink) {
+            try {
+              var mp = new URL(manifestLink.href).pathname;
+              basePath = mp.replace(/manifest\.webmanifest$/, '') || '/';
+            } catch (e2) {}
+          }
+          var relPath = window.location.pathname.indexOf(basePath) === 0
+            ? window.location.pathname.slice(basePath.length) || '/'
+            : window.location.pathname;
+          if (window.location.hostname.indexOf('app.') === 0 || relPath === '/app' || relPath.indexOf('/app/') === 0) {
+            var mr = document.querySelector('meta[name="robots"]');
+            if (mr) mr.setAttribute('content', 'noindex, nofollow');
+          }
         } catch (e) {
           document.documentElement.dataset.theme = 'light';
           document.documentElement.dataset.accent = 'teal';
@@ -69,6 +147,29 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // If this HTML file contains prerendered landing content but was served via SPA fallback
+      // for a non-public route (like /app/settings or app.* host), clear pre-rendered markup
+      // synchronously before first paint so users never see landing text flash on the app.
+      (function () {
+        try {
+          var manifestLink = document.querySelector('link[rel="manifest"]');
+          var basePath = '/';
+          if (manifestLink) {
+            var mp = new URL(manifestLink.href).pathname;
+            basePath = mp.replace(/manifest\.webmanifest$/, '') || '/';
+          }
+          var relPath = window.location.pathname.indexOf(basePath) === 0
+            ? window.location.pathname.slice(basePath.length) || '/'
+            : window.location.pathname;
+          var isPublicPrerenderPath = relPath === '/' || relPath.indexOf('/docs') === 0;
+          var isAppHost = window.location.hostname.indexOf('app.') === 0;
+          if ((!isPublicPrerenderPath || isAppHost) && document.getElementById('root')) {
+            document.getElementById('root').innerHTML = '';
+          }
+        } catch (e) {}
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

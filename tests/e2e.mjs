@@ -610,6 +610,50 @@ async function run() {
     assert(Boolean(ramFiles['fiveyearsbook.sqlite']), 'Memory-only warning Download .zip produces a valid SQLite backup archive');
     await ramCtx.close();
 
+    console.log('\n[17] SEO: static HTML prerendering, JS-disabled crawling, canonical & noindex');
+    // Raw HTML response contains static readable text without executing JS
+    const rawLanding = await (await fetch(`${BASE}/`)).text();
+    assert(rawLanding.includes('Five-Year Journal') && rawLanding.includes('Diary'), 'Landing <title> contains Five-Year Journal and Diary keywords');
+    assert(rawLanding.includes('rel="canonical" href="https://fiveyearsbook.com/"'), 'Landing static HTML has canonical URL to production domain');
+    assert(rawLanding.includes('og-image.png') && rawLanding.includes('application/ld+json'), 'Landing static HTML includes og:image and JSON-LD structured data');
+    const rootMatch = rawLanding.match(/<div id="root">([\s\S]*?)<\/div>\s*<script>/);
+    const rootText = (rootMatch ? rootMatch[1] : '').replace(/<[^>]+>/g, ' ');
+    assert(rootText.split(/\s+/).filter(Boolean).length > 150 && rawLanding.includes('is as far behind as'), 'Raw static HTML contains prerendered landing copy before JavaScript runs');
+
+    const rawDoc = await (await fetch(`${BASE}/docs/05-backups-and-data.html`)).text();
+    assert(rawDoc.includes('canonical" href="https://fiveyearsbook.com/docs/05-backups-and-data"') && rawDoc.includes('sqlite3'), 'Static docs page HTML includes chapter content and canonical URL');
+
+    const ogRes = await page.request.get(`${BASE}/og-image.png`);
+    assert(ogRes.ok() && (ogRes.headers()['content-type'] || '').includes('image/png'), 'og-image.png social share image is served');
+
+    const smXml = await (await fetch(`${BASE}/sitemap.xml`)).text();
+    assert((smXml.match(/\/docs\//g) || []).length >= 9, 'sitemap.xml lists all 9 docs chapter URLs');
+
+    // JavaScript-disabled crawler (Googlebot initial HTML fetch / social scraper simulation)
+    const noJsCtx = await browser.newContext({ javaScriptEnabled: false });
+    const noJsPage = await noJsCtx.newPage();
+    await noJsPage.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' });
+    assert(await noJsPage.locator('h1.hero-title').isVisible(), 'Landing H1 is visible with JavaScript completely disabled');
+    await noJsPage.goto(`${BASE}/docs/05-backups-and-data.html`, { waitUntil: 'domcontentloaded' });
+    assert((await noJsPage.textContent('.doc-prose h1')).includes('Backups & data'), 'Docs chapter content is readable with JavaScript disabled');
+    await noJsCtx.close();
+
+    // Client-side SEO Manager route rules
+    await page.goto(`${BASE}/docs/05-backups-and-data`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => document.title.includes('Backups & data'));
+    assert((await page.getAttribute('link[rel="canonical"]', 'href')) === 'https://fiveyearsbook.com/docs/05-backups-and-data', 'Client navigation updates canonical URL per docs chapter');
+    assert((await page.getAttribute('meta[name="robots"]', 'content')) === 'index, follow', 'Docs route allows indexing');
+
+    await page.goto(`${BASE}/app/settings`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.settings-grid');
+    assert((await page.getAttribute('meta[name="robots"]', 'content')) === 'noindex, nofollow', 'Private app routes are marked noindex, nofollow');
+
+    const subSeo = await context.newPage();
+    await subSeo.goto(`http://app.localhost:${PORT}/`, { waitUntil: 'domcontentloaded' });
+    await subSeo.waitForSelector('.year-column');
+    assert((await subSeo.getAttribute('meta[name="robots"]', 'content')) === 'noindex, nofollow', 'app.* subdomain pages are noindex, nofollow');
+    await subSeo.close();
+
     assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
     console.log('\n✔ All E2E browser tests passed.');
   } catch (err) {

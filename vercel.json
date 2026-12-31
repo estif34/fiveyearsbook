@@ -1,5 +1,9 @@
 {
   "rewrites": [
-    { "source": "/((?!assets/|icons/|favicon\\.svg|apple-touch-icon\\.png|manifest\\.webmanifest|sw\\.js|robots\\.txt|sitemap\\.xml|_headers).*)", "destination": "/index.html" }
-  ]
+    {
+      "source": "/((?!assets/|icons/|favicon\\.svg|apple-touch-icon\\.png|manifest\\.webmanifest|sw\\.js|robots\\.txt|sitemap\\.xml|_headers).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "cleanUrls": true
 }

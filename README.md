@@ -68,6 +68,12 @@ Open `http://localhost:5173/` (landing) or `http://localhost:5173/app` (app). Ex
 | `npm run test:e2e` | Playwright Chromium end-to-end suite (routes, backups, encryption, subdomains, offline) |
 | `npm run verify:backup -- <file.zip>` | Verify a backup `.zip` with `sqlite3` CLI, checksums, and row counts |
 
+## SEO & discoverability
+
+Landing page and all 9 documentation pages are **statically prerendered into real HTML** at build time (`scripts/prerender.mjs`, pure Node Vite SSR — no headless browser required on build hosts), with keyword titles/descriptions, canonical URLs, Open Graph/Twitter cards + `og-image.png`, `SoftwareApplication` JSON-LD, sitemap (`sitemap.xml`), and automated **IndexNow** submission to Bing/Yandex on deploy. Private app routes and `app.*` subdomains are `noindex`.
+
+> New domains are not indexed by Google automatically — submit `https://fiveyearsbook.com/sitemap.xml` and request indexing in **Google Search Console** (and import into **Bing Webmaster Tools**). Step-by-step instructions are in [Deployment → Search engine indexing](docs/09-deployment.md#search-engine-indexing-seo).
+
 ## v1.0 scope & roadmap
 
 - **In v1.0:** five-year log, custom start years, prompts, past & future notes, fuzzy search, analytics & heatmaps, `.zip` SQLite backups (with optional AES-256 encryption), JSON/Markdown exports, local snapshots, Encrypted Vault & PIN lock, storage eviction protection, installable offline PWA, print/PDF, themes, guided tour, and error/draft recovery safety nets.

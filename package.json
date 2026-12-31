@@ -1,19 +1,20 @@
 {
   "name": "fiveyearsbook",
   "version": "1.0.0",
-  "description": "Fiveyearsbook — a local-first, five-year journal diary. Five years of your life on one page, with SQLite .zip backups.",
+  "description": "Fiveyearsbook \u2014 a local-first, five-year journal diary. Five years of your life on one page, with SQLite .zip backups.",
   "private": false,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/prerender.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "node tests/e2e.mjs",
     "verify:backup": "node scripts/verify-sqlite-export.mjs",
-    "screenshots": "node scripts/capture-screenshots.mjs"
+    "screenshots": "node scripts/capture-screenshots.mjs",
+    "generate:og": "node scripts/generate-og-image.mjs"
   },
   "keywords": [
     "five-year-journal",
