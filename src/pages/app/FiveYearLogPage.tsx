@@ -62,7 +62,8 @@ export function FiveYearLogPage() {
       const saved = localStorage.getItem(LAYOUT_KEY);
       if (saved === 'columns' || saved === 'stack') return saved;
     } catch { /* ignore */ }
-    return typeof window !== 'undefined' && window.innerWidth < 1200 ? 'stack' : 'columns';
+    // Stack is the primary default layout: one clean writing column per year, top to bottom.
+    return 'stack';
   });
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [dismissedAutoDates, setDismissedAutoDates] = useState<Set<string>>(() => new Set());
@@ -221,11 +222,11 @@ export function FiveYearLogPage() {
             {relativeDayLabel() === 'Today' || relativeDayLabel() === 'Yesterday' || relativeDayLabel() === 'Tomorrow' ? relativeDayLabel() : `Day ${doy}/${diy}`}
           </span>
           <div className="segmented" role="group" aria-label="Log layout">
+            <button type="button" className={layout === 'stack' ? 'active' : ''} onClick={() => changeLayout('stack')} title="Stacked year rows (default)">
+              <Rows3 size={14} /> <span className="hide-small">Stack</span>
+            </button>
             <button type="button" className={layout === 'columns' ? 'active' : ''} onClick={() => changeLayout('columns')} title="Five columns side by side">
               <Columns3 size={14} /> <span className="hide-small">Columns</span>
-            </button>
-            <button type="button" className={layout === 'stack' ? 'active' : ''} onClick={() => changeLayout('stack')} title="Stacked year rows">
-              <Rows3 size={14} /> <span className="hide-small">Stack</span>
             </button>
           </div>
         </div>

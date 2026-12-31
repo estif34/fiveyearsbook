@@ -4,7 +4,7 @@ The Five-Year Log is the **main page of the application** — the first thing yo
 
 ## How the spread works
 
-For any selected date, the page takes its **month and day (`MM-DD`)** and shows that exact month-day across five consecutive years:
+For any selected date, the page takes its **month and day (`MM-DD`)** and shows that exact month-day across five consecutive years (displayed one year per card in **Stack** layout by default):
 
 ```
 Selected date: December 31 (month-day = 12-31)
@@ -26,8 +26,8 @@ Above the grid you have:
 - **`W` week badge** (`W1` through `W53`) using your chosen week convention (ISO-8601 or simple calendar weeks — see [Insights & statistics](04-insights-and-statistics.md)).
 - **Context pill** showing `Today`, `Yesterday`, `Tomorrow`, or `Day X/365` (or `366` in leap years).
 - **Columns / Stack layout toggle**:
-  - **Columns** shows all five years side by side, like an accordion-fold book spread (scrollable horizontally on narrower screens).
-  - **Stack** places year rows vertically with the year header on the left — ideal on phones, tablets, and small laptop screens.
+  - **Stack** (the default and primary layout) places the five year cards vertically with the year header on the left — calm to read, generous room to write, and natural on every screen size from phone to desktop.
+  - **Columns** shows all five years side by side like an accordion-fold book spread (scrollable horizontally on narrower screens).
   - Your layout choice is remembered on that device in `localStorage`.
 
 ## Start year preferences

@@ -3,12 +3,10 @@ import React from 'react';
 export function LogoMark({ size = 30 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true" className="logo-mark">
-      <rect width="64" height="64" rx="16" fill="var(--bg-subtle)" stroke="var(--border-strong)" strokeWidth="1.5" />
-      <rect x="11" y="15" width="6" height="34" rx="3" fill="var(--border-strong)" />
-      <rect x="21" y="15" width="6" height="34" rx="3" fill="var(--text-muted)" opacity="0.55" />
-      <rect x="31" y="12" width="7" height="40" rx="3.5" fill="var(--accent)" />
-      <rect x="41" y="15" width="6" height="34" rx="3" fill="var(--text-muted)" opacity="0.55" />
-      <rect x="51" y="15" width="4" height="34" rx="2" fill="var(--border-strong)" />
+      <rect width="64" height="64" rx="16" fill="#2f6b4f" />
+      <path d="M32 10.5 L42.5 25 C43.2 32 38.4 41 32 47 C25.6 41 20.8 32 21.5 25 Z" fill="#f7fbf8" />
+      <circle cx="32" cy="28" r="2.5" fill="#2f6b4f" />
+      <line x1="32" y1="30.5" x2="32" y2="46" stroke="#2f6b4f" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }

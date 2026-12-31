@@ -30,8 +30,8 @@ import { DocsLink } from '../../components/AppLink';
 import type { AppearanceSettings, AccentColor, EntryFontSize, ThemeMode } from '../../lib/types';
 
 const ACCENTS: { id: AccentColor; label: string; swatch: string }[] = [
+  { id: 'forest', label: 'Forest (default)', swatch: '#2f6b4f' },
   { id: 'clay', label: 'Warm Clay', swatch: '#b84e29' },
-  { id: 'forest', label: 'Forest', swatch: '#3d6f54' },
   { id: 'indigo', label: 'Indigo', swatch: '#4b5aa8' },
   { id: 'plum', label: 'Plum', swatch: '#844b6f' },
 ];

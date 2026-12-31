@@ -6,7 +6,7 @@ Fiveyearsbook is a **local-first, open-source five-year journal diary** — ever
 
 [![CI](https://github.com/estif34/fiveyearsbook/actions/workflows/ci.yml/badge.svg)](https://github.com/estif34/fiveyearsbook/actions/workflows/ci.yml)
 [![Deploy GitHub Pages](https://github.com/estif34/fiveyearsbook/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/estif34/fiveyearsbook/actions/workflows/deploy-pages.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-c4572e.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2f6b4f.svg)](LICENSE)
 
 ### Links
 
@@ -26,7 +26,7 @@ Fiveyearsbook is a **local-first, open-source five-year journal diary** — ever
 
 ![Fiveyearsbook landing page in warm light](docs/screenshots/landing-light.jpg)
 
-### The Five-Year Log — five years of one date, side by side
+### The Five-Year Log — five years of one date, stacked cleanly
 
 | Warm Paper (light mode) | Warm Ink (dark mode) |
 | --- | --- |
@@ -40,7 +40,7 @@ Fiveyearsbook is a **local-first, open-source five-year journal diary** — ever
 
 ## What makes it a real five-year journal
 
-- **The Five-Year Log is the main page.** One month-day across five years on a single spread (Columns or Stack layout), with today highlighted, a prompt banner, and past and future year cards always writable.
+- **The Five-Year Log is the main page.** One month-day across five years in **Stack layout by default** (clean vertical year cards with generous room to write, plus a one-click Columns toggle), with today highlighted, a prompt banner, and past and future years always writable.
 - **Adjustable start year.** Set the five-year span in **Settings**:
   - *This year + past 4 years* (`2022–2026`)
   - *Five complete past years* (`2021–2025`)
@@ -59,7 +59,7 @@ Fiveyearsbook is a **local-first, open-source five-year journal diary** — ever
   - **Week badges** from `W1` to `W53` — choose true **ISO-8601** weeks (real W53 in years like 2026) or simple calendar weeks.
   - Five-year span progress bar segmented by year, year-by-year bars, word counts, mood distribution, weekday rhythm, and tag themes.
 - **GitHub-style heatmap** for a calendar year, the past **6 months**, or **12 months** — colored by entry count or word count — plus a month planner with entry previews and ISO week markers.
-- **Warm light & calm dark mode.** Paper-inspired cream by day and rich warm charcoal by night — never pure white, never pure black. Four accent colors (Clay, Forest, Indigo, Plum) and adjustable reading size.
+- **Warm light & calm dark mode.** Paper-inspired cream by day and rich warm charcoal by night — never pure white, never pure black. Calm botanical-green primary accent (plus Warm Clay, Indigo, and Plum options), clean and simple sans-serif headings with a literary serif for your entry text, and adjustable reading size.
 
 ## Backups you actually own (Actual Budget style)
 

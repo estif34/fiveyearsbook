@@ -103,7 +103,7 @@ You can switch heatmap coloring between **Entries** and **Words** (saved as `hea
 | 3 | 84% accent mix | 3 entries | 150–299 words |
 | 4 | Full accent color | 4 or more entries | 300+ words |
 
-Colors use CSS `color-mix(in srgb, var(--accent) …, var(--grid-empty))`, so switching between Clay, Forest, Indigo, Plum — or between light and dark mode — automatically restyles every cell harmoniously.
+Colors use CSS `color-mix(in srgb, var(--accent) …, var(--grid-empty))`, so switching between Forest (default), Warm Clay, Indigo, Plum — or between light and dark mode — automatically restyles every cell harmoniously.
 
 Hovering or focusing any cell shows a tooltip with the full date, entry count, word count, and ISO week number. Clicking an in-range past or today cell opens that exact date on the Five-Year Log.
 

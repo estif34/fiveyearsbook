@@ -200,8 +200,8 @@
 }
 .page-title {
   font-family: var(--font-display);
-  font-size: clamp(1.65rem, 2.6vw, 2.2rem);
-  font-weight: 450;
+  font-size: clamp(1.65rem, 2.6vw, 2.15rem);
+  font-weight: 600;
   letter-spacing: -0.025em;
   margin: 0 0 6px;
   line-height: 1.15;
@@ -275,7 +275,7 @@
   padding: 4px 12px;
   font-family: var(--font-display);
   font-size: 24px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text);
   cursor: pointer;
@@ -457,8 +457,8 @@
 }
 .year-col-year {
   font-family: var(--font-display);
-  font-size: 32px;
-  font-weight: 500;
+  font-size: 30px;
+  font-weight: 650;
   letter-spacing: -0.03em;
   line-height: 1;
 }
@@ -1035,7 +1035,7 @@ button.heatmap-cell:hover {
 .kpi-value {
   font-family: var(--font-display);
   font-size: 38px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.03em;
   margin: 10px 0 4px;
   line-height: 1.05;
@@ -1062,7 +1062,7 @@ button.heatmap-cell:hover {
 .section-card-title {
   font-family: var(--font-display);
   font-size: 19px;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: -0.015em;
   margin: 0;
 }

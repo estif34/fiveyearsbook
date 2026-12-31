@@ -1,11 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AppearanceSettings } from '../lib/types';
 
-const STORAGE_KEY = 'fyb.appearance.v1';
+const STORAGE_KEY = 'fyb.appearance.v2';
+const LEGACY_STORAGE_KEY = 'fyb.appearance.v1';
 
 const DEFAULT_APPEARANCE: AppearanceSettings = {
   mode: 'light',
-  accent: 'clay',
+  accent: 'forest',
   fontSize: 'medium',
 };
 
@@ -23,11 +24,23 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function readAppearance(): AppearanceSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_APPEARANCE;
+    if (!raw) {
+      // Preserve light/dark choice from before the rebrand, but adopt the new forest accent by default.
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        const old = JSON.parse(legacy) as Partial<AppearanceSettings>;
+        return {
+          ...DEFAULT_APPEARANCE,
+          mode: ['light', 'dark', 'system'].includes(old.mode || '') ? (old.mode as AppearanceSettings['mode']) : 'light',
+          fontSize: ['small', 'medium', 'large'].includes(old.fontSize || '') ? (old.fontSize as AppearanceSettings['fontSize']) : 'medium',
+        };
+      }
+      return DEFAULT_APPEARANCE;
+    }
     const parsed = JSON.parse(raw) as Partial<AppearanceSettings>;
     return {
       mode: ['light', 'dark', 'system'].includes(parsed.mode || '') ? (parsed.mode as AppearanceSettings['mode']) : 'light',
-      accent: ['clay', 'forest', 'indigo', 'plum'].includes(parsed.accent || '') ? (parsed.accent as AppearanceSettings['accent']) : 'clay',
+      accent: ['clay', 'forest', 'indigo', 'plum'].includes(parsed.accent || '') ? (parsed.accent as AppearanceSettings['accent']) : 'forest',
       fontSize: ['small', 'medium', 'large'].includes(parsed.fontSize || '') ? (parsed.fontSize as AppearanceSettings['fontSize']) : 'medium',
     };
   } catch {

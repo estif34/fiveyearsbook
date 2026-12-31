@@ -27,14 +27,14 @@ Fiveyearsbook keeps the emotional core and removes the limits.
 
 | Area | What Fiveyearsbook does |
 | --- | --- |
-| **Five-Year Log** | The main page of the app. Shows one month-day across five columns (or stacked rows), with today highlighted and past and future columns always reachable. |
+| **Five-Year Log** | The main page of the app. Shows one month-day across five years in **Stack** layout by default (one clean stacked card per year, with a Columns side-by-side toggle available), with today highlighted and past and future years always reachable. |
 | **Flexible start year** | Choose past five years ending this year, five complete past years, five years starting this year, the next five years, or **any custom start year** in Settings. Shift windows temporarily with one click. |
 | **Past & future writing** | Fill in forgotten days years ago, browse *On This Day* across all years in your archive, or write notes and time capsules to your future self. |
 | **Daily questions** | 366 curated prompts — one for every calendar day plus February 29 — so the **same question returns on the same date every year**. Custom rotating questions or free writing too. |
 | **Reflection analytics** | Current and longest streaks, year progress percentage, week badges (`W1` through `W53` — ISO or simple), five-year span progress, word counts, moods, and weekday rhythm. |
 | **Heatmaps & calendar** | A GitHub-style contribution heatmap for a calendar year, the past 6 months, or the past 12 months, plus a month planner with entry previews. |
 | **Backups** | Actual Budget–style **`.zip` containing a real SQLite database** plus a checksummed manifest, with optional AES-256-GCM password encryption. Merge or replace import, automatic local snapshots, JSON and Markdown exports. |
-| **Light & dark modes** | **Warm Paper** light theme and **Warm Ink** dark theme — warm, low-glare surfaces, never stark white or pure black. Four accent colors and adjustable entry type size. |
+| **Light & dark modes** | **Warm Paper** light theme and **Warm Ink** dark theme — warm, low-glare surfaces, never stark white or pure black. Botanical green default accent (plus Warm Clay, Indigo, and Plum options), clean sans-serif interface typography, and adjustable entry type size. |
 | **DOCS** | This documentation site, rendered from the exact `docs/*.md` files in the repository. |
 
 ## Where the app lives

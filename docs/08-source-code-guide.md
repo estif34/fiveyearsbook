@@ -30,7 +30,7 @@ A module-by-module map of the codebase for developers contributing to Fiveyearsb
 
 | Component | Purpose |
 | --- | --- |
-| `Logo.tsx` | `LogoMark` (five vertical bars with the middle accent bar), `LogoWordmark`, and `ThemeToggle` (sun/moon button). |
+| `Logo.tsx` | `LogoMark` (botanical-green rounded tile with a cream fountain-pen nib), `LogoWordmark`, and `ThemeToggle` (sun/moon button). `public/favicon.svg` uses the same pen-nib mark. |
 | `GithubIcon.tsx` | Inline GitHub mark SVG (lucide-react removed brand icons). |
 | `AppLink.tsx` | `SmartLink`, `AppLink`, `DocsLink`, `HomeLink` — render `<a>` for cross-origin targets and React Router `<Link>` for internal targets so subdomain and GitHub Pages base paths never break. |
 | `Modal.tsx` | Accessible dialog with Escape handling, Tab focus trap, backdrop click to close, body scroll lock, and focus restoration on close. |
@@ -87,9 +87,9 @@ Schema changes are governed by SQLite's built-in `PRAGMA user_version`, managed 
 ### Styling conventions
 
 - Never hard-code hex colors for component surfaces inside page components — use CSS tokens (`var(--bg-elevated)`, `var(--text-secondary)`, `var(--accent-soft)`, `var(--border)`).
-- All theme variations are driven from `src/styles/tokens.css` through `<html data-theme="light|dark" data-accent="clay|forest|indigo|plum" data-font-size="small|medium|large">`.
+- All theme variations are driven from `src/styles/tokens.css` through `<html data-theme="light|dark" data-accent="forest|clay|indigo|plum" data-font-size="small|medium|large">`.
 - Typography roles:
-  - `--font-display` (`Fraunces`): headlines, year numbers, big KPI numbers.
+  - `--font-display` (`Inter` sans-serif): headlines, wordmark, page titles, year numbers, and big KPI numbers — clean, modern, and understated (no ornate italics).
   - `--font-serif` (`Newsreader`): journal entry text, prompts — writing should feel like a book.
   - `--font-sans` (`Inter`): UI controls, labels, navigation.
   - `--font-mono` (`JetBrains Mono`): week badges (`W53`), dates in metadata, code.

@@ -17,25 +17,26 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
       rel="stylesheet"
     />
     <script>
       (function () {
         try {
-          var raw = localStorage.getItem('fyb.appearance.v1');
-          var mode = raw ? JSON.parse(raw).mode : 'system';
+          var raw = localStorage.getItem('fyb.appearance.v2');
+          var oldRaw = localStorage.getItem('fyb.appearance.v1');
+          var parsed = raw ? JSON.parse(raw) : null;
+          var oldMode = oldRaw ? JSON.parse(oldRaw).mode : 'light';
+          var mode = parsed ? (parsed.mode || 'light') : (oldMode === 'dark' ? 'dark' : 'light');
           var resolved = mode === 'system'
             ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
             : (mode || 'light');
           document.documentElement.dataset.theme = resolved;
-          if (raw) {
-            var parsed = JSON.parse(raw);
-            if (parsed.accent) document.documentElement.dataset.accent = parsed.accent;
-            if (parsed.fontSize) document.documentElement.dataset.fontSize = parsed.fontSize;
-          }
+          document.documentElement.dataset.accent = (parsed && parsed.accent) || 'forest';
+          if (parsed && parsed.fontSize) document.documentElement.dataset.fontSize = parsed.fontSize;
         } catch (e) {
           document.documentElement.dataset.theme = 'light';
+          document.documentElement.dataset.accent = 'forest';
         }
       })();
     </script>
