@@ -1940,3 +1940,51 @@ button.heatmap-cell:hover {
     height: 32px;
   }
 }
+
+/* Non-persistent (memory-only) warning banner */
+.storage-warning-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  min-height: 46px;
+  z-index: 2800;
+  background: #b3392e;
+  color: #fffaf7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  flex-wrap: wrap;
+}
+:root[data-theme='dark'] .storage-warning-banner {
+  background: #8c2b22;
+  color: #fff7f4;
+}
+.storage-warning-banner .storage-warning-btn {
+  background: #fffaf4;
+  color: #8f241b;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.storage-warning-banner .storage-warning-btn:hover {
+  background: #f3ece2;
+}
+@media (min-width: 1025px) {
+  body:has(.storage-warning-banner) .app-sidebar {
+    top: 46px;
+    height: calc(100vh - 46px);
+  }
+  body:has(.storage-warning-banner) .app-topbar {
+    top: 46px;
+  }
+}
+@media (min-width: 1025px) {
+  body:has(.storage-warning-banner) .landing-nav,
+  body:has(.storage-warning-banner) .docs-topbar {
+    top: 46px;
+  }
+}

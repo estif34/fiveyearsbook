@@ -9,7 +9,13 @@ export const MAX_SNAPSHOTS = 20;
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 // In-memory fallback only if IndexedDB itself is blocked by the browser.
+// Tracked explicitly so the UI can warn users that data is NOT persisted to disk.
 const memoryFallback = new Map<string, unknown>();
+let usingMemoryFallback = false;
+
+export function getStorageBackend(): 'indexeddb' | 'memory-only' {
+  return usingMemoryFallback ? 'memory-only' : 'indexeddb';
+}
 
 function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;
@@ -53,6 +59,7 @@ export async function loadDatabaseBytes(): Promise<Uint8Array | null> {
     const val = await idbRequest(tx.objectStore(STATE_STORE).get('sqlite'));
     return val ? new Uint8Array(val) : null;
   } catch {
+    usingMemoryFallback = true;
     const val = memoryFallback.get('sqlite') as Uint8Array | undefined;
     return val ? new Uint8Array(val) : null;
   }
@@ -69,8 +76,10 @@ export async function saveDatabaseBytes(bytes: Uint8Array): Promise<void> {
       tx.onerror = () => reject(tx.error || new Error('Failed to persist database'));
       tx.onabort = () => reject(tx.error || new Error('Database save aborted'));
     });
+    usingMemoryFallback = false;
     memoryFallback.delete('sqlite');
   } catch (err) {
+    usingMemoryFallback = true;
     console.warn('IndexedDB save unavailable; keeping database in memory for this session.', err);
     memoryFallback.set('sqlite', copy);
   }
@@ -141,6 +150,7 @@ async function pruneSnapshots(max: number): Promise<void> {
 
 export async function clearAllLocalData(): Promise<void> {
   memoryFallback.clear();
+  usingMemoryFallback = false;
   try {
     const db = await openDb();
     const tx = db.transaction([STATE_STORE, SNAPSHOT_STORE], 'readwrite');

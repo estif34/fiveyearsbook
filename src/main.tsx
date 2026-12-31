@@ -9,6 +9,7 @@ import './styles/docs.css';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import { JournalProvider } from './context/JournalContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
 import { getBasePath, isAppSubdomain } from './lib/urls';
 import { initPwaListeners } from './lib/installPrompt';
@@ -35,9 +36,11 @@ createRoot(rootEl).render(
     <BrowserRouter basename={basename}>
       <ThemeProvider>
         <ToastProvider>
+          <ErrorBoundary>
           <JournalProvider>
             <App />
           </JournalProvider>
+          </ErrorBoundary>
         </ToastProvider>
       </ThemeProvider>
     </BrowserRouter>

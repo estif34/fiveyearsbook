@@ -353,7 +353,7 @@ export function LandingPage() {
               <div>
                 <h2 className="compact-band-title">Your entries stay on your device.</h2>
                 <p className="compact-band-sub">
-                  Local SQLite database. No account, no cloud upload. Export backups regularly — and keep them safe.
+                  Local SQLite database. No account, no cloud upload. Back up with .zip — and move devices with .zip merge (live cloud sync not in v1).
                 </p>
               </div>
               <div className="ownership-list compact-pills">

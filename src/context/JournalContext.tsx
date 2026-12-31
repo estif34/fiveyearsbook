@@ -13,6 +13,7 @@ import {
   clearAllLocalData,
   deleteSnapshot,
   getSnapshot,
+  getStorageBackend,
   listSnapshots,
   loadDatabaseBytes,
   saveDatabaseBytes,
@@ -22,10 +23,15 @@ import {
   createBackupZip,
   createJsonBackup,
   createMarkdownArchive,
+  downloadBlob,
+  formatFileTimestamp,
   parseJsonBackup,
   previewBackupArchive,
   readBackupArchive,
 } from '../lib/backup';
+import { recordBackupCompleted } from '../lib/backupReminder';
+import { ErrorBoundary } from '../components/ErrorBoundary';
+import { StorageWarningBanner } from '../components/StorageWarningBanner';
 import { fromBase64, toBase64 } from '../lib/crypto';
 import {
   PIN_ITERATIONS,
@@ -54,6 +60,7 @@ interface ImportSummary {
 interface JournalContextValue {
   ready: boolean;
   locked: boolean;
+  storageBackend: 'indexeddb' | 'memory-only';
   vaultConfig: VaultConfig;
   unlock: (credential: string) => Promise<boolean>;
   lockNow: () => Promise<void>;
@@ -130,6 +137,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   const [vaultConfig, setVaultConfig] = useState<VaultConfig>(initialConfig);
   const [locked, setLocked] = useState<boolean>(initialConfig.mode !== 'off');
   const [ready, setReady] = useState(false);
+  const [storageBackend, setStorageBackend] = useState<'indexeddb' | 'memory-only'>('indexeddb');
   const [initError, setInitError] = useState<string | null>(null);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [settings, setSettings] = useState<JournalSettings>(DEFAULT_JOURNAL_SETTINGS);
@@ -178,6 +186,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
         const plain = db.exportBytes();
         const payload = await encodeForStorage(plain);
         await saveDatabaseBytes(payload);
+        setStorageBackend(getStorageBackend());
         setLastSavedAt(new Date().toISOString());
         setSaveState('saved');
         if (broadcast && channelRef.current) {
@@ -238,6 +247,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
         if (saved && isVaultBlob(saved)) {
           throw new Error('Encrypted vault data found without vault configuration. Restore from a .zip backup.');
         }
+        setStorageBackend(getStorageBackend());
         const db = saved ? await JournalDatabase.fromBytes(saved) : await JournalDatabase.createEmpty();
         if (cancelled) {
           db.close();
@@ -838,6 +848,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ready,
       locked,
+      storageBackend,
       vaultConfig,
       unlock,
       lockNow,
@@ -879,6 +890,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     [
       ready,
       locked,
+      storageBackend,
       vaultConfig,
       unlock,
       lockNow,
@@ -918,6 +930,16 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
+  const downloadEmergencyBackup = useCallback(async () => {
+    const db = dbRef.current;
+    if (!db) throw new Error('Database is currently unavailable.');
+    const plain = db.exportBytes();
+    const meta = db.getStatsMeta();
+    const zip = await createBackupZip(plain, meta.entryCount, { min: meta.minDate, max: meta.maxDate });
+    downloadBlob(zip, `fiveyearsbook-emergency-${formatFileTimestamp()}.zip`, 'application/zip');
+    recordBackupCompleted();
+  }, []);
+
   if (locked) {
     const mode = vaultConfig.mode === 'pin' ? 'pin' : 'vault';
     return (
@@ -927,7 +949,12 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <JournalContext.Provider value={value}>{children}</JournalContext.Provider>;
+  return (
+    <JournalContext.Provider value={value}>
+      {storageBackend === 'memory-only' && <StorageWarningBanner onDownloadBackup={downloadEmergencyBackup} />}
+      <ErrorBoundary onDownloadBackup={downloadEmergencyBackup}>{children}</ErrorBoundary>
+    </JournalContext.Provider>
+  );
 }
 
 export { clearAllLocalData };

@@ -25,6 +25,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/Modal';
 import { StorageHealthCard, VaultSettingsCard } from '../../components/VaultSettings';
+import { APP_VERSION } from '../../lib/schema';
 import { computeSpan } from '../../lib/date';
 import { downloadBlob, formatFileTimestamp, peekBackupEncryption } from '../../lib/backup';
 import type { AppearanceSettings, EntryFontSize, ThemeMode } from '../../lib/types';
@@ -772,6 +773,9 @@ export function SettingsPage() {
             </div>
           </div>
         </section>
+        <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--text-muted)', margin: '4px 0 0' }}>
+          Fiveyearsbook v{APP_VERSION} · Local-first · No cloud sync (move devices via .zip merge)
+        </p>
       </div>
 
       {/* IMPORT MODAL */}

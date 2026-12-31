@@ -571,6 +571,45 @@ async function run() {
     assert(await sp.locator('button[aria-label="Lock journal now"]').count() === 0, 'Lock button removed once protection is turned off');
     await secCtx.close();
 
+    console.log('\n[15] Editor draft recovery after accidental reload & [16] RAM-only storage warning');
+    // Draft recovery in fresh isolated context
+    const draftCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const dp = await draftCtx.newPage();
+    await dp.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await dp.waitForSelector('.year-column', { timeout: 20000 });
+    const dn = dp.locator('.welcome-nudge button:has-text("Start writing")');
+    if (await dn.count()) await dn.click();
+    const draftEditor = dp.locator('.year-column.is-current-year textarea').first();
+    await draftEditor.fill('Unsaved draft must survive accidental reload before clicking Save');
+    await dp.waitForTimeout(500); // allow localStorage draft write (220ms debounce)
+    await dp.reload({ waitUntil: 'networkidle' });
+    await dp.waitForSelector('.year-column textarea', { timeout: 15000 });
+    const restoredVal = await dp.locator('.year-column textarea').first().inputValue();
+    assert(restoredVal.includes('Unsaved draft must survive accidental reload'), 'Unsaved editor draft recovers automatically after page reload without Save');
+    await draftCtx.close();
+
+    // Memory-only fallback when browser blocks IndexedDB
+    const ramCtx = await browser.newContext({ viewport: { width: 1440, height: 960 }, acceptDownloads: true });
+    await ramCtx.addInitScript(() => {
+      Object.defineProperty(window, 'indexedDB', { value: undefined, configurable: true });
+    });
+    const rp = await ramCtx.newPage();
+    rp.on('pageerror', (e) => errors.push(String(e)));
+    await rp.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await rp.waitForSelector('.storage-warning-banner', { timeout: 20000 });
+    assert((await rp.textContent('.storage-warning-banner')).includes('memory only'), 'Persistent warning banner appears when IndexedDB is blocked');
+    assert(await rp.locator('.year-column').count() > 0, 'Five-Year Log still renders while banner is shown');
+
+    const [ramDownload] = await Promise.all([
+      rp.waitForEvent('download'),
+      rp.click('.storage-warning-banner button:has-text("Download .zip backup now")'),
+    ]);
+    const ramZipPath = path.join(tmpDir, 'ram-backup.zip');
+    await ramDownload.saveAs(ramZipPath);
+    const ramFiles = unzipSync(new Uint8Array(fs.readFileSync(ramZipPath)));
+    assert(Boolean(ramFiles['fiveyearsbook.sqlite']), 'Memory-only warning Download .zip produces a valid SQLite backup archive');
+    await ramCtx.close();
+
     assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
     console.log('\n✔ All E2E browser tests passed.');
   } catch (err) {
