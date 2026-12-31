@@ -406,7 +406,7 @@ async function run() {
     // Revised tour: single spotlight per step, Search included, spotlight matches target box after scroll
     await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.year-column');
-    assert(await page.locator('.app-topbar a[href*="github"], .app-topbar a[href*="docs"], .app-sidebar a:has-text("Docs"), .app-sidebar a[href*="github"]').count() === 0, 'No GitHub or Docs icons/links inside the app shell');
+    assert(await page.locator('.app-shell a[href*="github"], .app-shell a[href*="docs"]').count() === 0, 'No GitHub or Docs icons/links anywhere inside the app shell');
     await page.click('.app-sidebar button:has-text("Take a tour")');
     await page.waitForSelector('.tour-card-floating');
     await page.click('.tour-card-floating button:has-text("Next")');
@@ -428,6 +428,9 @@ async function run() {
     assert(align.cardRect.bottom <= 960 && align.cardRect.right <= 1440, 'Tour card stays inside viewport frame');
     await page.keyboard.press('Escape');
     await page.waitForSelector('.tour-card-floating', { state: 'detached' });
+
+    await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
+    assert(await page.locator('.app-shell a[href*="docs"], .app-shell a[href*="github"]').count() === 0, 'No Docs/GitHub links on Settings page either');
 
     // Answer question goes straight to TODAY's entry with prompt attached & editor focused
     const todayDateStr = new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD

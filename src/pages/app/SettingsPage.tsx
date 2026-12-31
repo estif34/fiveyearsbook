@@ -26,7 +26,6 @@ import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/Modal';
 import { computeSpan } from '../../lib/date';
 import { downloadBlob, formatFileTimestamp, peekBackupEncryption } from '../../lib/backup';
-import { DocsLink } from '../../components/AppLink';
 import type { AppearanceSettings, EntryFontSize, ThemeMode } from '../../lib/types';
 import { ACCENT_THEMES } from '../../lib/types';
 import { computeBackupReminder, formatLastBackupLabel, getLastBackupAtMs, getNonEmptyEntryCount, recordBackupCompleted } from '../../lib/backupReminder';
@@ -595,8 +594,7 @@ export function SettingsPage() {
           <div className="callout callout-info" style={{ marginBottom: 22 }}>
             <ShieldCheck size={16} />
             <div>
-              Imports take a safety snapshot and check integrity first.{' '}
-              <DocsLink to="/05-backups-and-data" style={{ color: 'var(--accent-text)', fontWeight: 500 }}>Format &amp; merge rules →</DocsLink>
+              Imports take a safety snapshot and check integrity first.
             </div>
           </div>
 
