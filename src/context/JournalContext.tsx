@@ -139,7 +139,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     saveTimerRef.current = window.setTimeout(() => {
       saveTimerRef.current = null;
       void persistNow(true).catch((err) => console.error('Autosave failed', err));
-    }, 320);
+    }, 150);
   }, [persistNow]);
 
   // Initial load
@@ -259,9 +259,10 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       if (!db) return;
       const next = db.saveSettings(patch);
       setSettings(next);
-      schedulePersist();
+      // Settings changes are discrete clicks — persist straight to IndexedDB without debounce delay.
+      void persistNow(true).catch((err) => console.error('Settings persist failed', err));
     },
-    [schedulePersist],
+    [persistNow],
   );
 
   const createLocalSnapshot = useCallback(async (reason: string) => {

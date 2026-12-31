@@ -108,9 +108,12 @@ async function run() {
     assert((await page.textContent('.app-content')).includes('days away'), 'Future note shows countdown days away');
 
     console.log('\n[3] Start-year preferences in Settings');
+    const waitForSavedLocally = async (p) => {
+      await p.waitForFunction(() => document.querySelector('.save-pill')?.textContent?.includes('Saved locally'), null, { timeout: 10000 });
+    };
     await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
     await page.click('.preset-option:has-text("Five years starting this year")');
-    await page.waitForTimeout(300);
+    await waitForSavedLocally(page);
     await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.year-column');
     assert((await page.textContent('.span-bar')).includes(`${thisYear} – ${thisYear + 4}`), 'Preset "Five years starting this year" sets span to Y–(Y+4)');
@@ -124,6 +127,7 @@ async function run() {
     // Restore default preset for remaining checks
     await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
     await page.click('.preset-option:has-text("This year + past 4 years")');
+    await waitForSavedLocally(page);
 
     console.log('\n[4] Light & dark mode persistence');
     await page.click('button[aria-label="Switch to dark mode"]');

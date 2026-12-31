@@ -58,7 +58,7 @@ Fiveyearsbook ships **one codebase and one build** that adapts to its hostname:
 Fiveyearsbook has **no backend server and no user accounts**.
 
 1. Your journal is stored inside your browser as a genuine **SQLite 3 database** running on WebAssembly (`sql.js`).
-2. After every change, the serialized SQLite file is saved into **IndexedDB** on your device (debounced by 320 ms, and flushed when you switch tabs or close the page).
+2. After every change, the serialized SQLite file is saved into **IndexedDB** on your device (coalesced by 150 ms for entry writes, immediate for settings changes, and flushed when you switch tabs or close the page). The top bar only displays **Saved locally** after the IndexedDB write has completed.
 3. Nothing is ever uploaded to a Fiveyearsbook server. There isn't one.
 4. Because the live database *is* SQLite, exporting a `.zip` backup is not a lossy conversion — it is the real database file inside a zip archive with a manifest and checksum.
 
