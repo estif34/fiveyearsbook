@@ -40,19 +40,38 @@ Output is in `dist/`:
 - `dist/index.html` — entry HTML (note the inline pre-paint theme script that prevents dark-mode flash)
 - `dist/assets/index-*.js`, `dist/assets/index-*.css` — content-hashed bundles
 - `dist/assets/sql-wasm-*.wasm` — SQLite engine
-- `dist/favicon.svg`, `dist/_redirects`, `dist/_headers`, `dist/robots.txt`, `dist/sitemap.xml` (`_headers` sets immutable year-long caching on hashed `/assets/*` and revalidation on `/index.html` for Cloudflare Pages and Netlify)
+- `dist/favicon.svg`, `dist/404.html` (auto-generated SPA fallback), `dist/_headers`, `dist/robots.txt`, `dist/sitemap.xml` (`_headers` sets immutable year-long caching on hashed `/assets/*` and revalidation on `index.html`/`sw.js`)
 
 ## 2. SPA fallback (required)
 
 Because Fiveyearsbook uses `BrowserRouter` (clean URLs, no `#`), any route like `/app/settings` or `/docs/05-backups-and-data` must return `index.html` with HTTP 200 on a hard refresh — while real static assets (`.js`, `.css`, `.wasm`, `.svg`) are served directly.
 
-### Cloudflare Pages / Netlify
+### Cloudflare Workers Static Assets (current default for Workers & Pages Git builds)
 
-Already handled! `public/_redirects` is copied into `dist/` during build:
+Cloudflare's current Git integration deploys via `npx wrangler deploy` using **Workers Static Assets** (Wrangler v4+). Our repo includes a `wrangler.jsonc`:
 
+```jsonc
+{
+  "name": "fiveyearsbook",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
 ```
-/*    /index.html   200
-```
+
+- `not_found_handling: "single-page-application"` makes Cloudflare serve `index.html` for application routes natively — no catch-all rewrite needed.
+- Do **not** add `public/_redirects` with `/* /index.html 200` for Workers Static Assets: Wrangler's `_redirects` validator rejects it as an infinite loop (`code: 100324`: *"This would cause a redirect to strip `.html` or `/index` and end up triggering this rule again"*). Because `wrangler.jsonc` is committed, Wrangler also skips its interactive Vite plugin auto-setup (which would otherwise rewrite `package.json` scripts and inject `@cloudflare/vite-plugin`).
+- The project name in `wrangler.jsonc` must match the Worker name in your Cloudflare dashboard (`fiveyearsbook`).
+
+### Netlify
+
+Already handled via `netlify.toml` at the repo root (which sets build command, `dist` publish folder, Node 22, and the `/* → /index.html` 200 rewrite without touching `_redirects`). Netlify also reads `public/_headers`.
+
+### Classic Cloudflare Pages (legacy)
+
+Classic Pages projects work with the generated `404.html` SPA fallback (`vite.pwa.ts` writes `dist/404.html` automatically on every build). Do not add a catch-all `/* /index.html 200` to `_redirects` if any route would hit Workers Static Assets validation. Clean URLs like `/app` work via the 404 → SPA router fallback (HTTP status 404 with correct HTML body — the same mechanism GitHub Pages uses), or keep classic Pages projects on native SPA handling if migrated to Workers Static Assets.
 
 ### Vercel
 
@@ -196,11 +215,15 @@ curl -s "https://dns.google/resolve?name=fiveyearsbook.com&type=NS"
    - `NODE_VERSION` = `22` (Vite 8 requires Node `^20.19` or `>=22.12`).
 5. Click **Save and Deploy**. The first build takes ~1–2 minutes and publishes to `https://<project-name>.pages.dev`.
 
-Our `public/_redirects` (`/* /index.html 200`) and `public/_headers` are in `dist/` automatically, so Cloudflare Pages serves clean SPA routes (`/app/settings`, `/docs/...`) on refresh and caches hashed assets immutably.
+Our `wrangler.jsonc` (`not_found_handling: "single-page-application"`), generated `dist/404.html`, and `public/_headers` ensure clean SPA routes (`/app/settings`, `/docs/...`) work on refresh and hashed assets are cached immutably.
 
-### Step 4 — Attach custom domains to the Pages project
+### Step 4 — Attach custom domains to your project
 
-In your Pages project → **Custom domains** tab → **Set up a custom domain**, add each of these (one at a time) and click **Activate domain** when prompted to create its DNS record:
+Where to click depends on which flow created your project:
+- **Workers Builds (current default — deploy command `npx wrangler deploy`):** go to **Workers & Pages** in the left sidebar, click your project **`fiveyearsbook`**, then **Settings → Domains & Routes** → **Add → Custom domain**. (You can also view its `https://fiveyearsbook.workers.dev` URL here.)
+- **Classic Cloudflare Pages:** open your Pages project → **Custom domains** tab → **Set up a custom domain**.
+
+Add each of these (one at a time) and confirm when prompted to add its DNS record and activate SSL:
 
 1. `fiveyearsbook.com` — serves the landing page and `/docs`
 2. `app.fiveyearsbook.com` — serves the Five-Year Log app at `/` (auto-redirects "Homepage" and "Docs" links back to `fiveyearsbook.com`)

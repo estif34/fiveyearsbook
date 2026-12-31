@@ -65,6 +65,21 @@ export function fiveyearsbookPwaPlugin(): Plugin {
         source: swSource,
       });
     },
+    writeBundle(options) {
+      // Emit a 404.html SPA fallback for static hosts that serve 404.html on unknown
+      // routes (GitHub Pages, classic Pages without _redirects).
+      const outDir = options.dir || 'dist';
+      try {
+        const fs = require('node:fs') as typeof import('node:fs');
+        const path = require('node:path') as typeof import('node:path');
+        const indexPath = path.join(outDir, 'index.html');
+        if (fs.existsSync(indexPath)) {
+          fs.copyFileSync(indexPath, path.join(outDir, '404.html'));
+        }
+      } catch (err) {
+        console.warn('Could not write 404.html fallback:', err);
+      }
+    },
   };
 }
 

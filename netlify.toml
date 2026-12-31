@@ -1,0 +1,13 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# SPA fallback for Netlify (kept here rather than public/_redirects so
+# Cloudflare Workers Static Assets does not flag a catch-all loop).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
