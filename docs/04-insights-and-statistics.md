@@ -12,6 +12,7 @@ Computed by `calculateStreaks(entries, today)`:
 - **Future notes never count toward a streak** and never break one.
 - Multiple entries on the same calendar day count as **one written day** (day-level deduplication).
 - `totalDaysWritten` is the count of distinct past/today dates with an entry.
+- `totalEntries` (shown as "Total entries" on Insights) counts non-empty entries dated today or earlier — consistent with streak logic. Future notes are counted separately in **Past & future → Future notes**.
 
 ### Current streak grace rule
 

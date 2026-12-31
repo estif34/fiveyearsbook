@@ -1,0 +1,253 @@
+#!/usr/bin/env node
+/**
+ * Fiveyearsbook end-to-end browser suite.
+ *
+ * Builds (or expects an existing dist/) and serves the production bundle with `vite preview`,
+ * then drives headless Chromium via Playwright:
+ *   - Homepage first-line composer -> Five-Year Log persistence across reload
+ *   - Start-year presets and span shifting
+ *   - Future notes (write to coming years) + Memories view + streak exclusion
+ *   - Theme switching persistence (Warm Paper / Warm Ink)
+ *   - Sample journal load & removal (leaves user entries untouched)
+ *   - SQLite .zip export download verified with fflate + sqlite3 CLI
+ *   - Encrypted SQLite .zip export -> Erase -> wrong password rejected -> correct password restore
+ *   - Host-based subdomain routing (app.localhost serves the app at '/')
+ *   - DOCS site rendering from Markdown and navigation
+ *   - Mobile viewport rendering without auto-scroll jumps
+ */
+
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { unzipSync } from 'fflate';
+import { chromium } from 'playwright';
+
+const PORT = Number(process.env.E2E_PORT || 4179);
+const BASE = `http://localhost:${PORT}`;
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fyb-e2e-'));
+
+function assert(cond, message) {
+  if (!cond) {
+    throw new Error(`Assertion failed: ${message}`);
+  }
+  console.log(`  ✓ ${message}`);
+}
+
+async function waitForServer(url, timeoutMs = 30000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {
+      // retry
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`Preview server did not start within ${timeoutMs}ms`);
+}
+
+async function run() {
+  // Ensure a fresh production build exists (CI runs build separately; build here if missing or SKIP_BUILD is unset).
+  if (process.env.SKIP_E2E_BUILD !== '1') {
+    console.log('Building production bundle…');
+    execFileSync('npm', ['run', 'build'], { stdio: 'inherit' });
+  }
+
+  const previewBin = path.resolve('node_modules/.bin/vite');
+  const server = spawn(previewBin, ['preview', '--port', String(PORT), '--strictPort'], {
+    stdio: 'pipe',
+    env: { ...process.env },
+  });
+
+  const errors = [];
+  let browser;
+  let failed = false;
+
+  try {
+    await waitForServer(`${BASE}/`);
+
+    const localChromium = '/usr/bin/chromium';
+    const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH || (fs.existsSync(localChromium) ? localChromium : undefined);
+    browser = await chromium.launch({
+      executablePath,
+      args: ['--no-sandbox', '--host-resolver-rules=MAP app.localhost 127.0.0.1'],
+    });
+
+    const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, acceptDownloads: true });
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(String(e)));
+
+    console.log('\n[1] Landing page & first-line composer');
+    await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1600); // let sql.js WASM finish booting
+    assert((await page.title()).includes('Fiveyearsbook'), 'Landing page has Fiveyearsbook title');
+    const perspective = await page.textContent('.perspective-statement');
+    const thisYear = new Date().getFullYear();
+    assert(perspective.includes(String(thisYear - 5)) && perspective.includes(String(thisYear + 5)), 'Perspective statement shows dynamic Y-5 and Y+5 years');
+
+    await page.fill('#first-line-input', 'My very first line written straight from the homepage.');
+    await page.click('button[type="submit"]:has-text("Keep this page")');
+    await page.waitForURL('**/app?date=**');
+    await page.waitForSelector('.year-column');
+    assert((await page.textContent('.app-content')).includes('My very first line written straight from the homepage.'), 'First line appears in the Five-Year Log');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.year-column');
+    assert((await page.textContent('.app-content')).includes('My very first line written straight from the homepage.'), 'Entry persists after full page reload (IndexedDB + SQLite)');
+
+    console.log('\n[2] Future notes to coming years');
+    const futureDate = `${thisYear + 3}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+    await page.goto(`${BASE}/app?date=${futureDate}&write=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.year-column');
+    await page.locator(`.year-column[aria-label="Year ${thisYear + 3}"] textarea`).fill('Dear future me: did we finally take that train trip north?');
+    await page.click('button:has-text("Save entry")');
+    await page.waitForTimeout(700);
+    await page.goto(`${BASE}/app/memories?tab=future`, { waitUntil: 'networkidle' });
+    assert((await page.textContent('.app-content')).includes('Dear future me: did we finally take that train trip north?'), 'Future note appears in Memories -> Future notes');
+    assert((await page.textContent('.app-content')).includes('days away'), 'Future note shows countdown days away');
+
+    console.log('\n[3] Start-year preferences in Settings');
+    await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
+    await page.click('.preset-option:has-text("Five years starting this year")');
+    await page.waitForTimeout(300);
+    await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.year-column');
+    assert((await page.textContent('.span-bar')).includes(`${thisYear} – ${thisYear + 4}`), 'Preset "Five years starting this year" sets span to Y–(Y+4)');
+
+    // Shift +5 years and Reset
+    await page.click('button:has-text("+5 years")');
+    assert((await page.textContent('.span-bar')).includes(`${thisYear + 5} – ${thisYear + 9}`), '+5 years shifts viewed span by five years');
+    await page.click('button:has-text("Reset")');
+    assert((await page.textContent('.span-bar')).includes(`${thisYear} – ${thisYear + 4}`), 'Reset restores configured span');
+
+    // Restore default preset for remaining checks
+    await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
+    await page.click('.preset-option:has-text("This year + past 4 years")');
+
+    console.log('\n[4] Light & dark mode persistence');
+    await page.click('button[aria-label="Switch to dark mode"]');
+    await page.waitForTimeout(250);
+    assert((await page.getAttribute('html', 'data-theme')) === 'dark', 'Dark mode sets data-theme="dark"');
+    await page.reload({ waitUntil: 'networkidle' });
+    assert((await page.getAttribute('html', 'data-theme')) === 'dark', 'Dark mode persists across reload');
+    await page.click('button[aria-label="Switch to light mode"]');
+    await page.waitForTimeout(200);
+
+    console.log('\n[5] Sample journal load & clean removal');
+    await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
+    await page.click('button:has-text("Load sample journal")');
+    await page.waitForSelector('button:has-text("Remove sample entries")', { timeout: 10000 });
+    await page.click('button:has-text("Remove sample entries")');
+    await page.waitForSelector('button:has-text("Load sample journal")', { timeout: 10000 });
+    await page.goto(`${BASE}/app/search`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.search-bar-input');
+    await page.waitForTimeout(400);
+    const searchContent = await page.textContent('.app-content');
+    assert(searchContent.includes('My very first line written straight from the homepage.'), 'Removing sample entries keeps the user’s own entry');
+    assert(!searchContent.includes('Moved into the small second-floor apartment'), 'Sample entries are fully removed');
+
+    console.log('\n[6] Unencrypted SQLite .zip export verified with sqlite3');
+    await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
+    const [zipDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('button:has-text("Download SQLite .zip")'),
+    ]);
+    const plainZipPath = path.join(tmpDir, 'plain.zip');
+    await zipDownload.saveAs(plainZipPath);
+    const zipFiles = unzipSync(new Uint8Array(fs.readFileSync(plainZipPath)));
+    assert(Boolean(zipFiles['fiveyearsbook.sqlite'] && zipFiles['manifest.json']), 'Zip contains fiveyearsbook.sqlite and manifest.json');
+    let sqliteAvailable = true;
+    try {
+      execFileSync('sqlite3', ['--version'], { stdio: 'ignore' });
+    } catch {
+      sqliteAvailable = false;
+    }
+    if (sqliteAvailable) {
+      const cliOut = execFileSync('node', ['scripts/verify-sqlite-export.mjs', plainZipPath], { encoding: 'utf8' });
+      assert(cliOut.includes('Backup verified successfully'), 'scripts/verify-sqlite-export.mjs verifies export with real sqlite3 CLI');
+    }
+
+    console.log('\n[7] Encrypted SQLite .zip export -> Erase -> wrong password rejected -> restore');
+    await page.fill('input[aria-label="Backup encryption password"]', 'my-secret-passphrase-123');
+    await page.fill('input[aria-label="Confirm backup password"]', 'my-secret-passphrase-123');
+    const [encDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('button:has-text("Download SQLite .zip")'),
+    ]);
+    const encZipPath = path.join(tmpDir, 'encrypted.zip');
+    await encDownload.saveAs(encZipPath);
+    await page.waitForTimeout(300);
+
+    // Erase all entries
+    await page.click('button:has-text("Erase all entries")');
+    await page.fill('#erase-confirm-input', 'ERASE');
+    await page.click('button:has-text("Erase everything")');
+    await page.waitForTimeout(700);
+
+    // Import encrypted zip
+    await page.setInputFiles('input[type="file"]', encZipPath);
+    await page.waitForSelector('#import-password');
+    await page.fill('#import-password', 'wrong-password-999');
+    await page.click('button:has-text("Unlock")');
+    await page.waitForSelector('text=/Incorrect password or damaged encrypted backup/', { timeout: 15000 });
+    assert(true, 'Wrong password is rejected with a clear error message');
+
+    await page.fill('#import-password', 'my-secret-passphrase-123');
+    await page.click('button:has-text("Unlock")');
+    await page.waitForSelector('.preview-stats-grid', { timeout: 20000 });
+    await page.click('button:has-text("Merge into my journal")');
+    await page.waitForTimeout(1500);
+    await page.goto(`${BASE}/app/search`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.search-bar-input');
+    assert((await page.textContent('.app-content')).includes('My very first line written straight from the homepage.'), 'Correct password restores entries via Merge');
+
+    console.log('\n[8] Host-based subdomain routing (app.localhost)');
+    const subPage = await context.newPage();
+    subPage.on('pageerror', (e) => errors.push(String(e)));
+    await subPage.goto(`http://app.localhost:${PORT}/`, { waitUntil: 'networkidle' });
+    await subPage.waitForSelector('.year-column, .log-stack .year-column', { timeout: 15000 });
+    assert(await subPage.locator('.hero').count() === 0, 'app subdomain root "/" renders Five-Year Log, not marketing hero');
+    await subPage.goto(`http://app.localhost:${PORT}/calendar`, { waitUntil: 'networkidle' });
+    await subPage.waitForSelector('.calendar-grid');
+    assert(true, 'app subdomain "/calendar" renders Calendar view directly at root');
+
+    console.log('\n[9] DOCS site');
+    await page.goto(`${BASE}/docs`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.doc-prose h1');
+    assert(page.url().includes('/docs/01-introduction'), '/docs redirects to first chapter');
+    assert((await page.locator('.docs-nav-link').count()) === 9, 'DOCS sidebar lists all 9 chapters');
+    await page.click('a.docs-nav-link:has-text("Backups & data")');
+    await page.waitForFunction(() => window.location.pathname.includes('/docs/05-backups-and-data'));
+    await page.waitForFunction(() => document.querySelector('.doc-prose h1')?.textContent?.includes('Backups & data'));
+    assert((await page.textContent('.doc-prose h1')).includes('Backups & data'), 'Clicking DOCS sidebar renders the backups chapter');
+    assert((await page.locator('.doc-copy-btn').count()) > 0, 'DOCS code blocks have copy buttons');
+
+    console.log('\n[10] Mobile layout (no auto-scroll jump, bottom nav visible)');
+    const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const mPage = await mobileCtx.newPage();
+    mPage.on('pageerror', (e) => errors.push(String(e)));
+    await mPage.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await mPage.waitForSelector('.year-column');
+    await mPage.waitForTimeout(500);
+    const scrollY = await mPage.evaluate(() => window.scrollY);
+    assert(scrollY === 0, `Mobile page stays at top (scrollY=${scrollY}) despite auto-focused editor`);
+    assert(await mPage.locator('.app-mobile-bottom-nav').isVisible(), 'Mobile bottom navigation is visible');
+    await mobileCtx.close();
+
+    assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
+    console.log('\n✔ All E2E browser tests passed.');
+  } catch (err) {
+    failed = true;
+    console.error('\n✖ E2E test failed:', err);
+    if (errors.length) console.error('Page errors:', errors.join('\n'));
+    process.exitCode = 1;
+  } finally {
+    if (browser) await browser.close();
+    server.kill('SIGTERM');
+    try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
+  }
+  if (failed) process.exit(1);
+}
+
+run();

@@ -47,7 +47,7 @@ export function calculateStreaks(entries: JournalEntry[], today: string): Streak
     currentStreak,
     longestStreak,
     totalDaysWritten: sorted.length,
-    totalEntries: entries.filter((e) => e.content.trim().length > 0).length,
+    totalEntries: entries.filter((e) => e.content.trim().length > 0 && e.date <= today).length,
     writtenToday: pastDates.has(today),
     lastEntryDate: sorted.length ? sorted[sorted.length - 1] : null,
   };

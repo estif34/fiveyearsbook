@@ -104,9 +104,13 @@ export function FiveYearLogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [writeParam, selectedDate]);
 
-  // Reset span offset when user changes start-year preference in settings.
+  // Reset span offset only when user changes start-year preference in settings (never on mount).
+  const prevSpanPrefsRef = useRef({ preset: settings.spanPreset, custom: settings.customStartYear });
   useEffect(() => {
-    setSpanOffset(0);
+    if (prevSpanPrefsRef.current.preset !== settings.spanPreset || prevSpanPrefsRef.current.custom !== settings.customStartYear) {
+      prevSpanPrefsRef.current = { preset: settings.spanPreset, custom: settings.customStartYear };
+      setSpanOffset(0);
+    }
   }, [settings.spanPreset, settings.customStartYear]);
 
   const baseSpan = computeSpan(settings.spanPreset, settings.customStartYear);

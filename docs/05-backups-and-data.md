@@ -136,6 +136,18 @@ sqlite3 -csv -header fiveyearsbook.sqlite \
 
 For encrypted backups (`fiveyearsbook.sqlite.enc`), the simplest way to read them is to **import them in Fiveyearsbook** (or decrypt the bytes with any AES-256-GCM tool using PBKDF2-SHA-256, 310,000 iterations, and the base64 `saltB64`/`ivB64` from `manifest.json`).
 
+### One-command verification script
+
+This repository includes a Node script that verifies a `.zip` or `.sqlite` file with the real `sqlite3` CLI — checking zip structure, `manifest.json` SHA-256 checksum, `PRAGMA integrity_check`, and that the actual row count matches `manifest.json`:
+
+```bash
+npm run verify:backup -- /path/to/fiveyearsbook-2026-12-31.zip
+# or directly:
+node scripts/verify-sqlite-export.mjs /path/to/fiveyearsbook-2026-12-31.zip
+```
+
+If `sqlite3` is not installed on your machine, the script still verifies the zip structure and SHA-256 checksum and tells you how to install `sqlite3` for full checks. Encrypted `.zip` files are recognized and explained (they must be unlocked with their password in the app, since plaintext never touches the archive).
+
 ## How import works (safely)
 
 Import lives in **Settings → Export & import**, or drag-and-drop onto the dropzone. Fiveyearsbook accepts:

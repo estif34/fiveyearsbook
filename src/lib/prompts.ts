@@ -423,19 +423,20 @@ const PROMPT_MAP = new Map(DAILY_PROMPTS.map((p) => [p.id, p]));
 export function getPromptForDate(dateKey: string, mode: PromptMode = 'classic', customPrompts: string[] = []): DailyPrompt | null {
   if (mode === 'off') return null;
   if (mode === 'custom' && customPrompts.length > 0) {
-    const mmdd = dateKey.slice(5);
-    // Deterministic rotation by day-of-year so custom questions also repeat yearly.
-    const [y, m, d] = dateKey.split('-').map(Number);
-    const dayIndex = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
     const clean = customPrompts.filter((p) => p.trim().length > 0);
     if (clean.length > 0) {
+      // Index purely by MM-DD (non-leap reference month offsets) so custom questions
+      // also return on the exact same calendar date every year, including leap years.
+      const NON_LEAP_BEFORE = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+      const m = Number(dateKey.slice(5, 7)) || 1;
+      const d = Number(dateKey.slice(8, 10)) || 1;
+      const idx = (NON_LEAP_BEFORE[m - 1] || 0) + (d - 1);
       return {
-        id: `custom-${Math.abs(dayIndex) % clean.length}`,
-        text: clean[Math.abs(dayIndex) % clean.length].trim(),
+        id: `custom-${idx % clean.length}`,
+        text: clean[idx % clean.length].trim(),
         category: 'reflection',
       };
     }
-    void mmdd;
   }
   const mmdd = dateKey.slice(5);
   const found = PROMPT_MAP.get(mmdd);

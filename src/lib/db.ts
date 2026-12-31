@@ -391,6 +391,7 @@ export class JournalDatabase {
             });
             // Restore historical updatedAt for deterministic conflict resolution.
             this.db.run('UPDATE entries SET updated_at = ? WHERE id = ?', [raw.updatedAt, existing.id]);
+            exactContentKeys.add(contentKey);
             updated++;
           } else {
             skipped++;
