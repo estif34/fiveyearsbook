@@ -1,0 +1,98 @@
+export interface JournalEntry {
+  id: string;
+  /** Local calendar date in YYYY-MM-DD format. Never UTC-shifted. */
+  date: string;
+  content: string;
+  /** Optional mood rating 1 (heavy) .. 5 (bright), or null. */
+  mood: number | null;
+  tags: string[];
+  promptId: string | null;
+  /** Snapshot of the prompt at write time so history stays intact. */
+  promptText: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SpanPreset =
+  | 'past-ending-this' // Y-4 … Y (today is the last column)
+  | 'past-complete' // Y-5 … Y-1 (five complete past years)
+  | 'next-starting-this' // Y … Y+4 (five years starting this year)
+  | 'next-starting-next' // Y+1 … Y+5 (the next five years ahead)
+  | 'custom';
+
+export type PromptMode = 'classic' | 'custom' | 'off';
+export type WeekConvention = 'iso' | 'simple';
+export type WeekStart = 'monday' | 'sunday';
+
+export interface JournalSettings {
+  spanPreset: SpanPreset;
+  customStartYear: number;
+  /** Compact = one-line-a-day feel; spacious = generous page editor. */
+  entryStyle: 'compact' | 'spacious';
+  promptMode: PromptMode;
+  customPrompts: string[];
+  weekConvention: WeekConvention;
+  weekStart: WeekStart;
+  journalTitle: string;
+  heatmapMetric: 'activity' | 'words';
+}
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+export type AccentColor = 'clay' | 'forest' | 'indigo' | 'plum';
+export type EntryFontSize = 'small' | 'medium' | 'large';
+
+export interface AppearanceSettings {
+  mode: ThemeMode;
+  accent: AccentColor;
+  fontSize: EntryFontSize;
+}
+
+export interface DailyPrompt {
+  id: string;
+  text: string;
+  category: 'gratitude' | 'reflection' | 'memories' | 'dreams' | 'self' | 'relationships' | 'growth' | 'joy';
+}
+
+export interface SnapshotMeta {
+  id: string;
+  createdAt: string;
+  reason: string;
+  entryCount: number;
+  sizeBytes: number;
+}
+
+export interface StoredSnapshot extends SnapshotMeta {
+  bytes: Uint8Array;
+}
+
+export interface BackupManifest {
+  format: 'fiveyearsbook-backup';
+  formatVersion: 1;
+  appVersion: string;
+  exportedAt: string;
+  entryCount: number;
+  dateRange: { min: string | null; max: string | null };
+  encrypted: boolean;
+  cipher?: {
+    algorithm: 'AES-GCM-256';
+    kdf: 'PBKDF2-SHA-256';
+    iterations: number;
+    saltB64: string;
+    ivB64: string;
+  };
+  files: {
+    database: string;
+    checksumSha256: string;
+  };
+}
+
+export type ImportMode = 'replace' | 'merge';
+
+export interface ImportPreview {
+  manifest: BackupManifest | null;
+  entries: JournalEntry[];
+  settings: JournalSettings | null;
+  dateRange: { min: string | null; max: string | null };
+  encrypted: boolean;
+  overlappingDates: number;
+}

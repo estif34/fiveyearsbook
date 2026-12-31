@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fiveyearsbook — Five years of your life, on one page</title>
+    <meta
+      name="description"
+      content="Fiveyearsbook is a local-first five-year journal. Write a little today, read five years at once tomorrow, and keep full ownership with SQLite .zip backups."
+    />
+    <meta name="theme-color" content="#f6f2ea" />
+    <meta property="og:title" content="Fiveyearsbook" />
+    <meta property="og:description" content="Five years pass quietly. Read them all on one page." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://fiveyearsbook.com/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&family=Inter:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('fyb.appearance.v1');
+          var mode = raw ? JSON.parse(raw).mode : 'system';
+          var resolved = mode === 'system'
+            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : (mode || 'light');
+          document.documentElement.dataset.theme = resolved;
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed.accent) document.documentElement.dataset.accent = parsed.accent;
+            if (parsed.fontSize) document.documentElement.dataset.fontSize = parsed.fontSize;
+          }
+        } catch (e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
