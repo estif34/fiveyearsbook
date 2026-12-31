@@ -1589,3 +1589,65 @@ button.heatmap-cell:hover {
   .topbar-backup-btn span { display: none; }
   .preview-stats-grid { grid-template-columns: 1fr 1fr 1fr; }
 }
+
+/* Guided tour */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+}
+.tour-dim-full {
+  position: fixed;
+  inset: 0;
+  background: rgba(14, 18, 15, 0.58);
+}
+.tour-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 18px 20px 16px;
+  animation: modalIn 180ms var(--ease-out);
+}
+.tour-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.tour-step-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.tour-title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.tour-body {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  margin: 0 0 14px;
+}
+.tour-progress-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--bg-subtle);
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.tour-progress-fill {
+  height: 100%;
+  background: var(--accent-button-bg);
+  transition: width 200ms ease;
+}
+.tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

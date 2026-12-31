@@ -27,14 +27,8 @@ import { Modal } from '../../components/Modal';
 import { computeSpan } from '../../lib/date';
 import { downloadBlob, formatFileTimestamp, peekBackupEncryption } from '../../lib/backup';
 import { DocsLink } from '../../components/AppLink';
-import type { AppearanceSettings, AccentColor, EntryFontSize, ThemeMode } from '../../lib/types';
-
-const ACCENTS: { id: AccentColor; label: string; swatch: string }[] = [
-  { id: 'forest', label: 'Forest (default)', swatch: '#2f6b4f' },
-  { id: 'clay', label: 'Warm Clay', swatch: '#b84e29' },
-  { id: 'indigo', label: 'Indigo', swatch: '#4b5aa8' },
-  { id: 'plum', label: 'Plum', swatch: '#844b6f' },
-];
+import type { AppearanceSettings, EntryFontSize, ThemeMode } from '../../lib/types';
+import { ACCENT_THEMES } from '../../lib/types';
 
 export function SettingsPage() {
   const {
@@ -359,17 +353,35 @@ export function SettingsPage() {
             </div>
           </div>
 
-          <div className="setting-row">
+          <div className="setting-row" style={{ alignItems: 'flex-start' }}>
             <div>
-              <div className="setting-row-label">Accent color</div>
-              <div className="setting-row-desc">Colors buttons, highlights, and your contribution heatmap.</div>
+              <div className="setting-row-label">Color theme</div>
+              <div className="setting-row-desc">Six accent themes — click any card to preview it live. Applies to buttons, badges, and your heatmap on this device.</div>
             </div>
-            <div className="setting-row-control wide">
-              <div className="swatch-picker" style={{ flexWrap: 'wrap' }}>
-                {ACCENTS.map((a) => (
-                  <button key={a.id} type="button" className={`swatch-pick-btn ${appearance.accent === a.id ? 'active' : ''}`} onClick={() => setAccent(a.id)}>
-                    <span className="swatch-color-dot" style={{ background: a.swatch }} />
-                    {a.label}
+            <div className="setting-row-control wide" style={{ maxWidth: 520 }}>
+              <div className="theme-picker-cards" role="group" aria-label="Color theme">
+                {ACCENT_THEMES.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className={`theme-preview-card ${appearance.accent === a.id ? 'active' : ''}`}
+                    style={{ ['--preview-color' as string]: a.swatch }}
+                    onClick={() => setAccent(a.id)}
+                    aria-pressed={appearance.accent === a.id}
+                    aria-label={`${a.label} theme`}
+                  >
+                    <div className="theme-preview-art">
+                      <span className="theme-preview-bar" />
+                      <span className="theme-preview-btn">Write</span>
+                      <div className="theme-preview-heat">
+                        <span style={{ background: `color-mix(in srgb, ${a.swatch} 30%, var(--bg-elevated))` }} />
+                        <span style={{ background: `color-mix(in srgb, ${a.swatch} 55%, var(--bg-elevated))` }} />
+                        <span style={{ background: `color-mix(in srgb, ${a.swatch} 80%, var(--bg-elevated))` }} />
+                        <span style={{ background: a.swatch }} />
+                      </div>
+                    </div>
+                    <span className="theme-preview-label">{a.label}</span>
+                    <span className="theme-preview-desc">{a.description}</span>
                   </button>
                 ))}
               </div>
@@ -627,6 +639,23 @@ export function SettingsPage() {
                   <Sparkles size={14} /> Load sample journal
                 </button>
               )}
+            </div>
+          </div>
+
+          <div className="setting-row">
+            <div>
+              <div className="setting-row-label">App tour &amp; shortcuts</div>
+              <div className="setting-row-desc">Walk through the Five-Year Log, Calendar, Insights, Memories, and Backups in a short guided tour, or view keyboard shortcuts.</div>
+            </div>
+            <div className="setting-row-control">
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent('fyb:start-tour'))}>
+                  Take a tour
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.dispatchEvent(new CustomEvent('fyb:open-shortcuts'))}>
+                  Shortcuts <kbd className="kbd" style={{ marginLeft: 4 }}>?</kbd>
+                </button>
+              </div>
             </div>
           </div>
 

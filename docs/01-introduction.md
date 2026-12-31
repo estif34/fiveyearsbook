@@ -34,7 +34,7 @@ Fiveyearsbook keeps the emotional core and removes the limits.
 | **Reflection analytics** | Current and longest streaks, year progress percentage, week badges (`W1` through `W53` — ISO or simple), five-year span progress, word counts, moods, and weekday rhythm. |
 | **Heatmaps & calendar** | A GitHub-style contribution heatmap for a calendar year, the past 6 months, or the past 12 months, plus a month planner with entry previews. |
 | **Backups** | Actual Budget–style **`.zip` containing a real SQLite database** plus a checksummed manifest, with optional AES-256-GCM password encryption. Merge or replace import, automatic local snapshots, JSON and Markdown exports. |
-| **Light & dark modes** | **Warm Paper** light theme and **Warm Ink** dark theme — warm, low-glare surfaces, never stark white or pure black. Botanical green default accent (plus Warm Clay, Indigo, and Plum options), clean sans-serif interface typography, and adjustable entry type size. |
+| **Light & dark modes** | **Warm Paper** light theme and **Warm Ink** dark theme — warm, low-glare surfaces, never stark white or pure black. Six non-orange color themes (**Teal** by default, Indigo, Forest, Plum, Burgundy, and Ink) in warm light and dark modes, clean sans-serif interface typography, adjustable entry text size, an interactive 7-step app tour, and a keyboard shortcuts panel (`?`). |
 | **DOCS** | This documentation site, rendered from the exact `docs/*.md` files in the repository. |
 
 ## Where the app lives

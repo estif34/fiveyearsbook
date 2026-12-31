@@ -57,16 +57,42 @@ Want to see what five years of overlapping memories, heatmaps, and streaks feel 
 
 **Your real entries are never touched.** Sample entries have IDs prefixed with `fyb-sample-`. Clicking **Remove sample entries** in Settings removes only those IDs, and an automatic snapshot is taken both before loading and before removing.
 
+## Guided tour
+
+Fiveyearsbook includes a built-in, 7-step interactive tour that highlights real controls on real pages (it navigates you from the Five-Year Log to Calendar, Insights, Memories, and Backups).
+
+You can start it in four ways:
+
+1. Click **Take a tour** on the landing page (hero, Features, Shortcuts section, or footer CTA) — it opens the app with `?tour=1`.
+2. Click **Take a tour** in the left sidebar of the app (also reachable from **Settings → App tour & shortcuts**).
+3. Open **Keyboard shortcuts (`?`)** and click **Take the guided tour**.
+4. Visit `/app?tour=1` (or `https://app.fiveyearsbook.com/?tour=1`) directly.
+
+During the tour:
+
+- Click **Next** / **Back** or press **`→` / `←`** to move between steps.
+- Press **`Esc`** or click **Skip tour** / **`×`** to close the tour (and remove `tour=1` from the URL).
+- Click **Finish** on step 7 to return to normal writing.
+
 ## Keyboard shortcuts
+
+Press **`?`** anywhere inside the app (when not typing in a field) to open the shortcuts dialog. You can also click the **keyboard icon** in the app top bar, the keyboard icon next to *Take a tour* in the sidebar, or open **Settings → App tour & shortcuts**. A reference table is also on the landing page (`#shortcuts`).
+
+The list is rendered from a single source of truth (`src/lib/shortcuts.ts`), so the modal and homepage table never drift.
 
 | Shortcut | Action | Where |
 | --- | --- | --- |
-| `/` | Jump to Search and focus the search box | Anywhere in the app (when not typing in a field) |
+| `?` | Open the keyboard shortcuts dialog | Anywhere in the app (not while typing) |
+| `/` | Open Search and focus the search box | Anywhere in the app (not while typing) |
+| `Escape` | Close dialog / tour, or cancel an open editor | Editor / modal / tour |
+| `Tab` | Move through interactive controls (focus is trapped inside open modals) | Dialogs |
 | `Ctrl+S` / `Cmd+S` | Save the entry in the focused editor | Inside an entry editor |
 | `Ctrl+Enter` / `Cmd+Enter` | Save the entry in the focused editor | Inside an entry editor |
-| `Escape` | Cancel the inline editor (closes dialog if a modal is open) | Editor / modal |
 | `Enter` or `,` | Commit the current tag | Tag input inside an editor |
-| `Tab` | Move through interactive controls (focus is trapped inside open modals) | Dialogs |
+| `T` | Jump to today's date | Five-Year Log (not while typing) |
+| `[` | Previous day | Five-Year Log (not while typing) |
+| `]` | Next day | Five-Year Log (not while typing) |
+| `→` / `←` | Next / previous tour step | During the guided tour |
 
 ## Draft protection
 

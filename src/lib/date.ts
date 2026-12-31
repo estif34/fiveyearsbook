@@ -221,6 +221,16 @@ export interface SpanCalculation {
   label: string;
 }
 
+/**
+ * Anchor year for the five-years-back / five-years-ahead perspective comparison.
+ * On New Year's Eve the current year is effectively over, so we anchor to the year
+ * starting tomorrow (e.g. Dec 31, 2026 -> anchor 2027 -> 2022 and 2032), matching Jan 1 seamlessly.
+ */
+export function getPerspectiveAnchor(now: Date = new Date()): { baseYear: number; isNewYearsEve: boolean } {
+  const isNewYearsEve = now.getMonth() === 11 && now.getDate() === 31;
+  return { baseYear: now.getFullYear() + (isNewYearsEve ? 1 : 0), isNewYearsEve };
+}
+
 export function computeSpan(preset: SpanPreset, customStartYear: number, now: Date = new Date()): SpanCalculation {
   const current = now.getFullYear();
   let startYear: number;

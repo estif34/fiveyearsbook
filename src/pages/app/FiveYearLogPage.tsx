@@ -162,6 +162,28 @@ export function FiveYearLogPage() {
     });
   };
 
+  // Five-Year Log keyboard shortcuts: T = today, [ = previous day, ] = next day.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        setSelectedDate(today);
+      } else if (e.key === '[') {
+        e.preventDefault();
+        setSelectedDate(addDays(selectedDate, -1));
+      } else if (e.key === ']') {
+        e.preventDefault();
+        setSelectedDate(addDays(selectedDate, 1));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDate, today, searchParams]);
+
   const relativeDayLabel = () => {
     const diff = diffDays(selectedDate, today);
     if (diff === 0) return 'Today';

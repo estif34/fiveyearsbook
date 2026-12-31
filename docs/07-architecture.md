@@ -85,7 +85,7 @@ A deliberate distinction keeps preferences portable while keeping the UI snappy 
 | --- | --- | --- | --- |
 | Journal entries | SQLite `entries` table → IndexedDB `state` | **Yes** | The core product data |
 | Journal settings (start year preset, custom start year, prompt mode, custom prompts, week convention, week start, entry style, heatmap metric, journal title) | SQLite `settings` table (JSON values) | **Yes** | Preferences belong with the journal they describe |
-| Appearance (`mode` light/dark/system, `accent` (default `'forest'`), `fontSize`) | `localStorage` key `fyb.appearance.v2` (migrates `mode`/`fontSize` from legacy `v1` key) | No (per-device) | Different devices deserve different themes; read by a tiny inline script in `index.html` before React mounts to prevent a flash of wrong theme |
+| Appearance (`mode` light/dark/system, `accent`, `fontSize`) | `localStorage` key `fyb.appearance.v3` (migrates `mode` and `fontSize` from legacy `v1`/`v2` keys; default `accent` is `'teal'`) | No (per-device) | Different devices can have different looks; read by an inline script in `index.html` before React mounts so there is no flash of the wrong theme |
 | In-progress editor drafts | `localStorage` keys `fyb.draft.*` | No | Ephemeral unsaved typing recovery |
 | Log layout preference (`columns` vs `stack`) | `localStorage` key `fyb.logLayout.v1` | No | Per-device choice; **Stack** is the default when unset |
 | URL state (`?date=`, `?write=`, `?tab=`, `?q=`, `?tag=`) | React Router `useSearchParams` | N/A | Shareable, bookmarkable, Back-button friendly navigation state |

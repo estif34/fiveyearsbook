@@ -84,11 +84,25 @@ async function run() {
     await page.waitForTimeout(1600); // let sql.js WASM finish booting
     assert((await page.title()).includes('Fiveyearsbook'), 'Landing page has Fiveyearsbook title');
     const perspective = await page.textContent('.perspective-statement');
-    const thisYear = new Date().getFullYear();
-    assert(perspective.includes(String(thisYear - 5)) && perspective.includes(String(thisYear + 5)), 'Perspective statement shows dynamic Y-5 and Y+5 years');
+    const nowForAnchor = new Date();
+    const thisYear = nowForAnchor.getFullYear();
+    const isNye = nowForAnchor.getMonth() === 11 && nowForAnchor.getDate() === 31;
+    const anchorYear = thisYear + (isNye ? 1 : 0);
+    assert(perspective.includes(String(anchorYear - 5)) && perspective.includes(String(anchorYear + 5)), `Perspective statement shows ${anchorYear - 5} and ${anchorYear + 5}`);
+    if (isNye) {
+      assert(perspective.includes('2022') && perspective.includes('2032') && !perspective.includes('2031'), 'New Year’s Eve comparison shows 2022 to 2032');
+    }
+    // Nav bar must not contain "ritual"
+    assert(!(await page.textContent('.landing-links')).toLowerCase().includes('ritual'), 'Top nav does not contain "ritual"');
+
+    // Live theme switcher on homepage
+    await page.click('.theme-chip:has-text("Indigo")');
+    assert((await page.getAttribute('html', 'data-accent')) === 'indigo', 'Homepage theme switcher switches accent to Indigo live');
+    await page.click('.theme-chip:has-text("Teal")');
+    assert((await page.getAttribute('html', 'data-accent')) === 'teal', 'Homepage theme switcher switches accent back to Teal');
 
     await page.fill('#first-line-input', 'My very first line written straight from the homepage.');
-    await page.click('button[type="submit"]:has-text("Keep this page")');
+    await page.click('.spread-composer button[type="submit"]');
     await page.waitForURL('**/app?date=**');
     await page.waitForSelector('.year-column');
     assert((await page.textContent('.app-content')).includes('My very first line written straight from the homepage.'), 'First line appears in the Five-Year Log');
@@ -238,6 +252,37 @@ async function run() {
     assert(scrollY === 0, `Mobile page stays at top (scrollY=${scrollY}) despite auto-focused editor`);
     assert(await mPage.locator('.app-mobile-bottom-nav').isVisible(), 'Mobile bottom navigation is visible');
     await mobileCtx.close();
+
+    console.log('\n[11] Guided tour, shortcuts modal & Five-Year Log shortcuts');
+    await page.goto(`${BASE}/app?tour=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.tour-card');
+    assert((await page.textContent('.tour-card')).includes('Step 1 of 7'), 'Guided tour opens at Step 1 of 7 from ?tour=1');
+    await page.click('.tour-card button:has-text("Next")');
+    await page.waitForFunction(() => document.querySelector('.tour-card')?.textContent?.includes('Step 2 of 7'));
+    assert(true, 'Clicking Next advances tour to Step 2');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.tour-card', { state: 'detached' });
+    assert(!page.url().includes('tour=1'), 'Escape closes tour and cleans URL parameter');
+
+    // ? shortcut opens shortcuts modal (ensure focus not in input)
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('?');
+    await page.waitForSelector('.modal [class*="shortcut-group"], .modal');
+    assert((await page.locator('.modal').textContent()).includes('Keyboard shortcuts'), '? opens the keyboard shortcuts modal');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.modal', { state: 'detached' });
+
+    // Five-Year Log T / [ / ] day navigation
+    await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.log-date-trigger');
+    await page.evaluate(() => document.activeElement?.blur());
+    const todayLabel = await page.textContent('.log-date-trigger');
+    await page.keyboard.press(']');
+    await page.waitForFunction((prev) => document.querySelector('.log-date-trigger')?.textContent !== prev, todayLabel);
+    assert(true, '] moves Five-Year Log to next day');
+    await page.keyboard.press('t');
+    await page.waitForFunction((prev) => document.querySelector('.log-date-trigger')?.textContent === prev, todayLabel);
+    assert(true, 'T returns Five-Year Log to today');
 
     assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
     console.log('\n✔ All E2E browser tests passed.');

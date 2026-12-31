@@ -1,17 +1,21 @@
 import React from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BookOpen,
   CalendarDays,
   Columns3,
+  Compass,
   Download,
   Flame,
   Hourglass,
+  Keyboard,
   Search,
   SlidersHorizontal,
   TrendingUp,
 } from 'lucide-react';
 import { LogoWordmark, ThemeToggle } from '../../components/Logo';
+import { TourOverlay } from '../../components/TourOverlay';
+import { ShortcutsModal } from '../../components/ShortcutsModal';
 import { GithubIcon } from '../../components/GithubIcon';
 import { DocsLink, HomeLink } from '../../components/AppLink';
 import { useJournal } from '../../context/JournalContext';
@@ -24,16 +28,53 @@ import { isAppSubdomain, GITHUB_URL } from '../../lib/urls';
 export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { ready, initError, entries, settings, saveState, exportZip } = useJournal();
   const { toast } = useToast();
+  const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
+  const [tourOpen, setTourOpen] = React.useState(false);
+
+  // Support ?tour=1 deep links (e.g. "Take a tour" button on the homepage).
+  React.useEffect(() => {
+    if (searchParams.get('tour') === '1') setTourOpen(true);
+  }, [searchParams]);
+
+  // Custom events from Settings or modal so any child can open the tour / shortcuts.
+  React.useEffect(() => {
+    const onStartTour = () => {
+      setShortcutsOpen(false);
+      setTourOpen(true);
+    };
+    const onOpenShortcuts = () => setShortcutsOpen(true);
+    window.addEventListener('fyb:start-tour', onStartTour);
+    window.addEventListener('fyb:open-shortcuts', onOpenShortcuts);
+    return () => {
+      window.removeEventListener('fyb:start-tour', onStartTour);
+      window.removeEventListener('fyb:open-shortcuts', onOpenShortcuts);
+    };
+  }, []);
+
+  const closeTour = React.useCallback(() => {
+    setTourOpen(false);
+    if (searchParams.get('tour') === '1') {
+      const next = new URLSearchParams(searchParams);
+      next.delete('tour');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = document.activeElement as HTMLElement | null;
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return;
-      e.preventDefault();
-      navigate(`${isAppSubdomain() ? '' : '/app'}/search?focus=1`);
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === '/') {
+        e.preventDefault();
+        navigate(`${isAppSubdomain() ? '' : '/app'}/search?focus=1`);
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((open) => !open);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -95,6 +136,15 @@ export function AppLayout() {
           })}
         </nav>
 
+        <div style={{ display: 'flex', gap: 4, marginTop: 10, padding: '0 4px' }}>
+          <button type="button" className="btn btn-ghost btn-sm" style={{ flex: 1, justifyContent: 'flex-start' }} onClick={() => setTourOpen(true)} title="Take a short guided tour of the app">
+            <Compass size={14} /> Take a tour
+          </button>
+          <button type="button" className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => setShortcutsOpen(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+            <Keyboard size={16} />
+          </button>
+        </div>
+
         <div className="sidebar-spacer" />
 
         <div className="sidebar-streak-card">
@@ -144,6 +194,9 @@ export function AppLayout() {
               <Download size={14} />
               <span>Backup .zip</span>
             </button>
+            <button type="button" className="icon-btn" onClick={() => setShortcutsOpen(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+              <Keyboard size={18} />
+            </button>
             <ThemeToggle />
             <DocsLink to="" className="icon-btn" >
               <span title="Documentation" style={{ display: 'inline-flex' }}><BookOpen size={18} /></span>
@@ -172,6 +225,13 @@ export function AppLayout() {
           )}
         </main>
       </div>
+
+      <TourOverlay open={tourOpen} onClose={closeTour} />
+      <ShortcutsModal
+        open={shortcutsOpen}
+        onClose={() => setShortcutsOpen(false)}
+        onStartTour={() => setTourOpen(true)}
+      />
 
       <nav className="app-mobile-bottom-nav" aria-label="Mobile navigation">
         {navItems.map((item) => {

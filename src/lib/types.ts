@@ -38,8 +38,17 @@ export interface JournalSettings {
 }
 
 export type ThemeMode = 'light' | 'dark' | 'system';
-export type AccentColor = 'clay' | 'forest' | 'indigo' | 'plum';
+export type AccentColor = 'teal' | 'indigo' | 'forest' | 'plum' | 'burgundy' | 'ink';
 export type EntryFontSize = 'small' | 'medium' | 'large';
+
+export const ACCENT_THEMES: { id: AccentColor; label: string; swatch: string; description: string }[] = [
+  { id: 'teal', label: 'Teal', swatch: '#17746d', description: 'Calm blue-green — fresh and neutral' },
+  { id: 'indigo', label: 'Indigo', swatch: '#4454b8', description: 'Classic notebook blue' },
+  { id: 'forest', label: 'Forest', swatch: '#2f6b4f', description: 'Botanical green' },
+  { id: 'plum', label: 'Plum', swatch: '#7a4488', description: 'Soft purple with warm depth' },
+  { id: 'burgundy', label: 'Burgundy', swatch: '#8c2d44', description: 'Deep wine, like a leather diary cover' },
+  { id: 'ink', label: 'Ink', swatch: '#363c44', description: 'Mostly monochrome graphite' },
+];
 
 export interface AppearanceSettings {
   mode: ThemeMode;

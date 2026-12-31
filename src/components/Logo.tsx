@@ -1,12 +1,19 @@
 import React from 'react';
 
 export function LogoMark({ size = 30 }: { size?: number }) {
+  // Slanted full fountain pen (barrel, clip, collar, nib) on a theme-colored tile.
+  // Tile & cutouts follow --accent-button-bg so switching accent themes updates the logo too.
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true" className="logo-mark">
-      <rect width="64" height="64" rx="16" fill="#2f6b4f" />
-      <path d="M32 10.5 L42.5 25 C43.2 32 38.4 41 32 47 C25.6 41 20.8 32 21.5 25 Z" fill="#f7fbf8" />
-      <circle cx="32" cy="28" r="2.5" fill="#2f6b4f" />
-      <line x1="32" y1="30.5" x2="32" y2="46" stroke="#2f6b4f" strokeWidth="2.2" strokeLinecap="round" />
+      <rect width="64" height="64" rx="16" fill="var(--accent-button-bg)" />
+      <g transform="rotate(38 32 32)">
+        <rect x="25" y="8" width="14" height="24" rx="4.5" fill="#fbfaf6" />
+        <path d="M39 11 H41.4 C42.1 11 42.5 11.5 42.5 12.2 V27" stroke="#fbfaf6" strokeWidth="2.5" strokeLinecap="round" />
+        <rect x="25.8" y="31.5" width="12.4" height="4.5" rx="1.4" fill="var(--accent-button-bg)" opacity="0.28" />
+        <path d="M26.4 36 H37.6 C38 41.5 35.3 47 32 50.5 C28.7 47 26 41.5 26.4 36 Z" fill="#fbfaf6" />
+        <circle cx="32" cy="40.5" r="1.7" fill="var(--accent-button-bg)" />
+        <line x1="32" y1="42.3" x2="32" y2="49.5" stroke="var(--accent-button-bg)" strokeWidth="1.8" strokeLinecap="round" />
+      </g>
     </svg>
   );
 }

@@ -23,20 +23,33 @@
     <script>
       (function () {
         try {
-          var raw = localStorage.getItem('fyb.appearance.v2');
-          var oldRaw = localStorage.getItem('fyb.appearance.v1');
+          var raw = localStorage.getItem('fyb.appearance.v3');
           var parsed = raw ? JSON.parse(raw) : null;
-          var oldMode = oldRaw ? JSON.parse(oldRaw).mode : 'light';
-          var mode = parsed ? (parsed.mode || 'light') : (oldMode === 'dark' ? 'dark' : 'light');
+          var oldMode = 'light';
+          var oldFont = null;
+          if (!parsed) {
+            var keys = ['fyb.appearance.v2', 'fyb.appearance.v1'];
+            for (var i = 0; i < keys.length; i++) {
+              var oldRaw = localStorage.getItem(keys[i]);
+              if (oldRaw) {
+                var old = JSON.parse(oldRaw);
+                oldMode = old.mode || 'light';
+                oldFont = old.fontSize || null;
+                break;
+              }
+            }
+          }
+          var mode = parsed ? (parsed.mode || 'light') : oldMode;
           var resolved = mode === 'system'
             ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
             : (mode || 'light');
           document.documentElement.dataset.theme = resolved;
-          document.documentElement.dataset.accent = (parsed && parsed.accent) || 'forest';
-          if (parsed && parsed.fontSize) document.documentElement.dataset.fontSize = parsed.fontSize;
+          document.documentElement.dataset.accent = (parsed && parsed.accent) || 'teal';
+          var fs = parsed ? parsed.fontSize : oldFont;
+          if (fs) document.documentElement.dataset.fontSize = fs;
         } catch (e) {
           document.documentElement.dataset.theme = 'light';
-          document.documentElement.dataset.accent = 'forest';
+          document.documentElement.dataset.accent = 'teal';
         }
       })();
     </script>

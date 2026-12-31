@@ -18,6 +18,7 @@ A module-by-module map of the codebase for developers contributing to Fiveyearsb
 | `backup.ts` | `.zip` archive creation and reading (plain & encrypted), bare SQLite file detection, isolated preview, JSON backup parse/create, Markdown archive export, browser file download helper | `createBackupZip`, `readBackupArchive`, `previewBackupArchive`, `peekBackupEncryption`, `createJsonBackup`, `parseJsonBackup`, `createMarkdownArchive`, `downloadBlob`, `formatFileTimestamp` |
 | `sampleData.ts` | Deterministic, realistic 5-year sample generator. Every sample ID starts with `fyb-sample-` so sample data can be removed without touching user entries | `buildSampleEntries`, `isSampleEntry`, `isSampleDataPresent` |
 | `urls.ts` | Domain & subdomain constants and link target resolution (`{ href, external }`), `BASE_URL` handling | `appTarget`, `appHref`, `homeTarget`, `docsTarget`, `docsHref`, `isAppSubdomain`, `getBasePath`, `GITHUB_URL` |
+| `shortcuts.ts` | Single source of truth for keyboard shortcut metadata (`SHORTCUT_GROUPS`), shared by the `?` modal and the homepage shortcuts section. |
 | `hooks.ts` | React hooks that bridge URL/domain helpers with React Router navigation | `useOpenLogDate`, `escapeRegExp` |
 
 ## `src/context` — application state
@@ -30,12 +31,14 @@ A module-by-module map of the codebase for developers contributing to Fiveyearsb
 
 | Component | Purpose |
 | --- | --- |
-| `Logo.tsx` | `LogoMark` (botanical-green rounded tile with a cream fountain-pen nib), `LogoWordmark`, and `ThemeToggle` (sun/moon button). `public/favicon.svg` uses the same pen-nib mark. |
+| `Logo.tsx` | `LogoMark` (a slanted **full fountain pen** — cap barrel, pocket clip, collar band, and nib — on a theme-colored rounded tile that follows `var(--accent-button-bg)`), `LogoWordmark`, and `ThemeToggle`. `public/favicon.svg` uses the same pen mark in default Teal. |
 | `GithubIcon.tsx` | Inline GitHub mark SVG (lucide-react removed brand icons). |
 | `AppLink.tsx` | `SmartLink`, `AppLink`, `DocsLink`, `HomeLink` — render `<a>` for cross-origin targets and React Router `<Link>` for internal targets so subdomain and GitHub Pages base paths never break. |
 | `Modal.tsx` | Accessible dialog with Escape handling, Tab focus trap, backdrop click to close, body scroll lock, and focus restoration on close. |
 | `EntryEditor.tsx` | Auto-resizing serif editor with mood selector (`MOODS` constant: Heavy/Low/Okay/Good/Bright), tag chips, prompt chip, word counter, `localStorage` draft recovery, and keyboard save shortcuts. |
 | `EntryCard.tsx` | Read-only entry display with prompt snapshot, mood label, clickable tag links, edit-in-place toggle, and confirmation modal before deleting. Also exports `highlightText` via query token matching. |
+| `TourOverlay.tsx` | Interactive 7-step guided tour with route navigation, spotlight highlight cutouts, keyboard (`←` / `→` / `Esc`) navigation, and `?tour=1` deep-link support. |
+| `ShortcutsModal.tsx` | Renders the shared keyboard shortcut reference (`ShortcutsList` and `ShortcutsModal`) from `src/lib/shortcuts.ts`. |
 | `Heatmap.tsx` | GitHub-style week-column heatmap with month labels, weekday labels, fixed-position tooltip (never clipped by scroll containers), legend, and click-to-open date callback. |
 
 ## `src/pages` — views

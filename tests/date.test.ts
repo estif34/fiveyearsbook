@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   addDays,
   computeSpan,
+  getPerspectiveAnchor,
   dayOfYear,
   daysInYear,
   diffDays,
@@ -116,6 +117,21 @@ describe('date utilities', () => {
     const endP = getYearProgress(2026, dec31Late);
     expect(endP.percent).toBeCloseTo(99.99, 1);
     expect(endP.remainingDays).toBe(0);
+  });
+
+  it('anchors the perspective comparison on the incoming year on New Year’s Eve (2022 ↔ 2032 on Dec 31, 2026)', () => {
+    const nye2026 = new Date(2026, 11, 31, 18, 0, 0);
+    const anchorNye = getPerspectiveAnchor(nye2026);
+    expect(anchorNye).toEqual({ baseYear: 2027, isNewYearsEve: true });
+    expect(`${anchorNye.baseYear - 5}`).toBe('2022');
+    expect(`${anchorNye.baseYear + 5}`).toBe('2032');
+
+    // After midnight on Jan 1, 2027 the anchor stays 2027 (no jarring jump at midnight).
+    const newYear = new Date(2027, 0, 1, 0, 5, 0);
+    expect(getPerspectiveAnchor(newYear)).toEqual({ baseYear: 2027, isNewYearsEve: false });
+
+    // Ordinary day uses current year.
+    expect(getPerspectiveAnchor(new Date(2028, 5, 15))).toEqual({ baseYear: 2028, isNewYearsEve: false });
   });
 
   it('computes all five-year span presets for 2026', () => {

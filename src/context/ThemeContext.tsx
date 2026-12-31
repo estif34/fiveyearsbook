@@ -1,12 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AppearanceSettings } from '../lib/types';
 
-const STORAGE_KEY = 'fyb.appearance.v2';
-const LEGACY_STORAGE_KEY = 'fyb.appearance.v1';
+const STORAGE_KEY = 'fyb.appearance.v3';
+const LEGACY_STORAGE_KEYS = ['fyb.appearance.v2', 'fyb.appearance.v1'];
+const VALID_ACCENTS = ['teal', 'indigo', 'forest', 'plum', 'burgundy', 'ink'];
 
 const DEFAULT_APPEARANCE: AppearanceSettings = {
   mode: 'light',
-  accent: 'forest',
+  accent: 'teal',
   fontSize: 'medium',
 };
 
@@ -25,22 +26,26 @@ function readAppearance(): AppearanceSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      // Preserve light/dark choice from before the rebrand, but adopt the new forest accent by default.
-      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
-      if (legacy) {
-        const old = JSON.parse(legacy) as Partial<AppearanceSettings>;
-        return {
-          ...DEFAULT_APPEARANCE,
-          mode: ['light', 'dark', 'system'].includes(old.mode || '') ? (old.mode as AppearanceSettings['mode']) : 'light',
-          fontSize: ['small', 'medium', 'large'].includes(old.fontSize || '') ? (old.fontSize as AppearanceSettings['fontSize']) : 'medium',
-        };
+      // Keep light/dark and font-size preferences from previous versions, adopt new default theme.
+      let base: Partial<AppearanceSettings> = {};
+      for (const key of LEGACY_STORAGE_KEYS) {
+        const legacy = localStorage.getItem(key);
+        if (legacy) {
+          const parsed = JSON.parse(legacy) as Partial<AppearanceSettings>;
+          base = { mode: parsed.mode, fontSize: parsed.fontSize };
+          break;
+        }
       }
-      return DEFAULT_APPEARANCE;
+      return {
+        ...DEFAULT_APPEARANCE,
+        mode: ['light', 'dark', 'system'].includes(base.mode || '') ? (base.mode as AppearanceSettings['mode']) : 'light',
+        fontSize: ['small', 'medium', 'large'].includes(base.fontSize || '') ? (base.fontSize as AppearanceSettings['fontSize']) : 'medium',
+      };
     }
     const parsed = JSON.parse(raw) as Partial<AppearanceSettings>;
     return {
       mode: ['light', 'dark', 'system'].includes(parsed.mode || '') ? (parsed.mode as AppearanceSettings['mode']) : 'light',
-      accent: ['clay', 'forest', 'indigo', 'plum'].includes(parsed.accent || '') ? (parsed.accent as AppearanceSettings['accent']) : 'forest',
+      accent: VALID_ACCENTS.includes(parsed.accent || '') ? (parsed.accent as AppearanceSettings['accent']) : 'teal',
       fontSize: ['small', 'medium', 'large'].includes(parsed.fontSize || '') ? (parsed.fontSize as AppearanceSettings['fontSize']) : 'medium',
     };
   } catch {
