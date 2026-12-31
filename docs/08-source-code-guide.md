@@ -18,6 +18,8 @@ A module-by-module map of the codebase for developers contributing to Fiveyearsb
 | `backup.ts` | `.zip` archive creation and reading (plain & encrypted), bare SQLite file detection, isolated preview, JSON backup parse/create, Markdown archive export, browser file download helper | `createBackupZip`, `readBackupArchive`, `previewBackupArchive`, `peekBackupEncryption`, `createJsonBackup`, `parseJsonBackup`, `createMarkdownArchive`, `downloadBlob`, `formatFileTimestamp` |
 | `sampleData.ts` | Deterministic, realistic 5-year sample generator. Every sample ID starts with `fyb-sample-` so sample data can be removed without touching user entries | `buildSampleEntries`, `isSampleEntry`, `isSampleDataPresent` |
 | `urls.ts` | Domain & subdomain constants and link target resolution (`{ href, external }`), `BASE_URL` handling | `appTarget`, `appHref`, `homeTarget`, `docsTarget`, `docsHref`, `isAppSubdomain`, `getBasePath`, `GITHUB_URL` |
+| `backupReminder.ts` | Pure backup reminder logic (`computeBackupReminder` — 14-day interval, minimum 5 entries for first nudge) and `localStorage` tracking of `fyb.lastBackupAt`. |
+| `installPrompt.ts` | Captures `beforeinstallprompt` early, exposes `promptInstall`, `canPromptInstall`, and `isRunningStandalone` for the Settings Install card. |
 | `shortcuts.ts` | Single source of truth for keyboard shortcut metadata (`SHORTCUT_GROUPS`), shared by the `?` modal and the homepage shortcuts section. |
 | `hooks.ts` | React hooks that bridge URL/domain helpers with React Router navigation | `useOpenLogDate`, `escapeRegExp` |
 
@@ -45,6 +47,7 @@ A module-by-module map of the codebase for developers contributing to Fiveyearsb
 
 - **`LandingPage.tsx`:** hero with interactive spread preview and real first-line composer; perspective ruler (`Y-5` … `Now` … `Y+5`) with clickable year ticks and live context; live year-progress and `W`-week cards; ritual walkthrough; feature bento; dark ownership band; footer with DOCS and GitHub links.
 - **`DocsPage.tsx`:** loads `../../docs/*.md` via `import.meta.glob(..., { query: '?raw', eager: true })` at build time. Provides filterable sidebar, `/docs/:slug` routes, GitHub-style callout parsing (`> [!NOTE]`, `> [!WARNING]`, etc.), copyable code blocks, GFM tables in scroll wrappers, and cross-document `./XX-name.md` link rewriting to `/docs/XX-name`.
+- **`pages/app/PrintReviewPage.tsx`:** Print-ready book pages for a year, five-year span, or all entries (`/app/print`, `/print` on the app subdomain), with print-only CSS (`@media print`) hiding all app chrome.
 - **`pages/app/`:** `AppLayout` (sidebar, topbar with instant `.zip` backup, streak card, mobile bottom nav, `/` shortcut) and the six app views: `FiveYearLogPage`, `CalendarPage`, `InsightsPage`, `MemoriesPage`, `SearchPage`, `SettingsPage`.
 
 ## Common maintenance recipes

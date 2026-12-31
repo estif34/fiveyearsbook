@@ -160,4 +160,5 @@ fiveyearsbook/
 ## Build and bundle notes
 
 - The SQLite WASM binary (`sql-wasm.wasm`, ~688 KB, ~340 KB gzipped) is imported via Vite's `?url` import in `src/lib/sql.ts` and emitted as a hashed asset in `dist/assets/`. `sql.js`'s `locateFile` resolves it correctly under any `base` (`/` or `/fiveyearsbook/`).
-- React, React Router, `react-markdown`, and `fflate` are bundled into standard ESM chunks by Vite. Heavy SQL parsing runs inside the WASM module asynchronously at startup, so landing page rendering never blocks on SQLite initialization.
+- React, React Router, `react-markdown`, and `fflate` are bundled into standard ESM chunks by Vite.
+- `vite.pwa.ts` (custom Vite build plugin) emits `manifest.webmanifest` and `sw.js` with paths matching Vite's resolved `base` (`/` on custom domains, `/fiveyearsbook/` on GitHub Pages) and injects the exact hashed JS/CSS/WASM asset list as precache URLs. `sw.js` uses network-first with cached-shell fallback for navigation, `ignoreVary: true` on Cache API lookups (avoiding `Vary` header mismatches), stale-while-revalidate for Google Fonts, and cache-first for hashed same-origin assets. Each build gets a new cache name and old shell caches are removed on `activate`. Heavy SQL parsing runs inside the WASM module asynchronously at startup, so landing page rendering never blocks on SQLite initialization.

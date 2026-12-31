@@ -299,6 +299,71 @@ async function run() {
     await page.waitForFunction((prev) => document.querySelector('.log-date-trigger')?.textContent === prev, todayLabel);
     assert(true, 'T returns Five-Year Log to today');
 
+    console.log('\n[12] Backup reminder tracking, Print view & Installable PWA offline support');
+    // Backup reminder timestamp recorded on .zip download
+    await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
+    const [reminderZip] = await Promise.all([
+      page.waitForEvent('download'),
+      page.click('button:has-text("Download SQLite .zip")'),
+    ]);
+    await reminderZip.saveAs(path.join(tmpDir, 'reminder.zip'));
+    assert((await page.locator('.settings-card#backups').textContent()).includes('Last .zip backup: today'), 'Settings shows Last .zip backup: today after exporting');
+    assert(await page.evaluate(() => Number(localStorage.getItem('fyb.lastBackupAt')) > 0), 'Last backup timestamp saved in localStorage');
+
+    // Print view renders formatted book pages
+    await page.goto(`${BASE}/app/print?scope=all`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.print-sheet .print-entry');
+    assert((await page.locator('.print-entry').count()) > 0, 'Print / Year review page renders entries in book format');
+    await page.emulateMedia({ media: 'print' });
+    assert(await page.locator('.app-sidebar').isHidden(), 'In print media, app sidebar/chrome is hidden so only book pages print');
+    await page.emulateMedia({ media: 'screen' });
+
+    // Manifest & icons served
+    const manifestRes = await page.request.get(`${BASE}/manifest.webmanifest`);
+    assert(manifestRes.ok(), 'PWA manifest.webmanifest is served');
+    const manifestJson = await manifestRes.json();
+    assert(manifestJson.name === 'Fiveyearsbook' && manifestJson.display === 'standalone' && manifestJson.icons.length === 3, 'Manifest declares standalone app with 3 icons');
+    const iconRes = await page.request.get(new URL(manifestJson.icons[0].src, `${BASE}/manifest.webmanifest`).toString());
+    assert(iconRes.ok(), 'Manifest icon-192.png is served (HTTP 200)');
+
+    // Offline capability in a dedicated clean context (service worker scope = origin root)
+    const offlineCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const oPage = await offlineCtx.newPage();
+    oPage.on('pageerror', (e) => errors.push(String(e)));
+    await oPage.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await oPage.waitForSelector('.year-column', { timeout: 20000 });
+    // Wait for service worker active & controlling the page (reload once if needed for first control).
+    await oPage.evaluate(async () => {
+      await navigator.serviceWorker.ready;
+    });
+    if (!(await oPage.evaluate(() => Boolean(navigator.serviceWorker.controller)))) {
+      await oPage.reload({ waitUntil: 'networkidle' });
+      await oPage.waitForSelector('.year-column');
+    }
+    await oPage.waitForTimeout(1500); // allow precache + font cache writes to settle
+    assert(await oPage.evaluate(() => Boolean(navigator.serviceWorker.controller)), 'Service worker is controlling the page after first load');
+
+    await offlineCtx.setOffline(true);
+    await oPage.reload({ waitUntil: 'domcontentloaded', timeout: 20000 });
+    await oPage.waitForSelector('.year-column', { timeout: 20000 });
+    assert(true, 'Application shell + SQLite engine load with network completely OFFLINE');
+
+    // Write and save an entry while offline
+    await oPage.evaluate(() => document.activeElement?.blur());
+    const currentTextarea = oPage.locator('.year-column.is-current-year textarea');
+    if (await currentTextarea.count() === 0) {
+      const writeBtn = oPage.locator('.year-column.is-current-year button:has-text("Write for today")');
+      if (await writeBtn.count()) await writeBtn.click();
+    }
+    const editor = oPage.locator('.year-column.is-current-year textarea').first();
+    await editor.waitFor({ timeout: 8000 });
+    await editor.fill('Written completely offline during E2E test.');
+    await oPage.locator('.year-column.is-current-year button:has-text("Save entry")').click();
+    await oPage.waitForTimeout(800);
+    assert((await oPage.textContent('.app-content')).includes('Written completely offline during E2E test.'), 'Offline entry saves into local SQLite and renders');
+    await offlineCtx.setOffline(false);
+    await offlineCtx.close();
+
     assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
     console.log('\n✔ All E2E browser tests passed.');
   } catch (err) {

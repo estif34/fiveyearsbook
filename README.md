@@ -60,6 +60,9 @@ Fiveyearsbook is a **local-first, open-source five-year journal diary** — ever
   - Five-year span progress bar segmented by year, year-by-year bars, word counts, mood distribution, weekday rhythm, and tag themes.
 - **GitHub-style heatmap** for a calendar year, the past **6 months**, or **12 months** — colored by entry count or word count — plus a month planner with entry previews and ISO week markers.
 - **Six themes (none orange) in light & dark mode.** Teal (default), Indigo, Forest, Plum, Burgundy, and Ink on warm paper light and warm charcoal dark backgrounds — never pure white or black. **Try them live** with the *Try a theme* bar on the homepage (it remembers your pick in the app too) or with visual preview cards in Settings.
+- **Installable offline app (PWA).** Install Fiveyearsbook on desktop or phone with the pen icon — after first load, the app shell, JS/CSS, and SQLite WASM engine are precached by a service worker, so it opens and saves entries even with the internet off.
+- **Smart backup reminders.** Settings shows when your last `.zip` backup was exported and gently reminds you after 14 days (never on day one — a tiny dot on the top-bar Backup button lets you know without nagging).
+- **Print / Save as PDF Year Review.** Turn a year, your five-year span, or all years into clean book-formatted pages at `/app/print` — open the browser's Print dialog and choose *Save as PDF*.
 - **Guided tour & keyboard shortcuts.** A 7-step interactive spotlight tour (**Take a tour** on the homepage, sidebar, or Settings) walks you through the Five-Year Log, Calendar, Insights, Memories, and Backups. Press `?` anywhere in the app for shortcuts (`T` = today, `[` / `]` = previous/next day, `/` = search).
 - **Slanted fountain-pen logo.** Original SVG mark of a slanted full pen (barrel, clip, collar, nib) whose tile follows your selected theme color.
 
@@ -129,7 +132,7 @@ Want to look around first? In **Settings → Explore & reset**, click **Load sam
 | `npm run dev` | Vite dev server on port 5173 |
 | `npm run build` | Strict TypeScript check + production build into `dist/` |
 | `npm run preview` | Serve production `dist/` locally on port 4173 |
-| `npm test` | 36+ Vitest unit & integration tests (date/ISO week math, streaks, 366 prompts, real SQLite CRUD & merge, zip + AES-256 encryption + checksum tamper tests) |
+| `npm test` | 39+ Vitest unit & integration tests (date/ISO week math, streaks, 366 prompts, real SQLite CRUD & merge, zip + AES-256 encryption + checksum tamper tests) |
 | `npm run test:e2e` | Full Playwright Chromium E2E suite against production build (includes subdomain routing via `app.localhost`, encrypted backup erase/restore, mobile layout) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run verify:backup` | Verify an exported `.zip` with `sqlite3` CLI |

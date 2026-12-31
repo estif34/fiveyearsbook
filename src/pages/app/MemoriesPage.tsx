@@ -326,6 +326,11 @@ export function MemoriesPage() {
                             <EntryCard key={e.id} entry={e} showDate compact />
                           ))}
                         </div>
+                        <div style={{ marginTop: 14, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                          <AppLink to={`/print?year=${year}`} className="btn btn-secondary btn-sm">
+                            Print {year} / Save as PDF
+                          </AppLink>
+                        </div>
                         {list.length > 12 && !showAllInYear && (
                           <div style={{ textAlign: 'center', marginTop: 16 }}>
                             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAllInYear(true)}>

@@ -9,6 +9,7 @@ import { InsightsPage } from './pages/app/InsightsPage';
 import { MemoriesPage } from './pages/app/MemoriesPage';
 import { SearchPage } from './pages/app/SearchPage';
 import { SettingsPage } from './pages/app/SettingsPage';
+import { PrintReviewPage } from './pages/app/PrintReviewPage';
 import { isAppSubdomain, MAIN_ORIGIN } from './lib/urls';
 
 function AppRoutes() {
@@ -20,6 +21,7 @@ function AppRoutes() {
       <Route path="memories" element={<MemoriesPage />} />
       <Route path="search" element={<SearchPage />} />
       <Route path="settings" element={<SettingsPage />} />
+      <Route path="print" element={<PrintReviewPage />} />
       <Route path="app" element={<FiveYearLogPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>
@@ -35,6 +37,7 @@ function AppPageRoutes() {
       <Route path="memories" element={<MemoriesPage />} />
       <Route path="search" element={<SearchPage />} />
       <Route path="settings" element={<SettingsPage />} />
+      <Route path="print" element={<PrintReviewPage />} />
       <Route path="*" element={<Navigate to="/app" replace />} />
     </Route>
   );

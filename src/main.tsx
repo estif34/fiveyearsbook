@@ -11,6 +11,18 @@ import { ToastProvider } from './context/ToastContext';
 import { JournalProvider } from './context/JournalContext';
 import App from './App';
 import { getBasePath, isAppSubdomain } from './lib/urls';
+import { initPwaListeners } from './lib/installPrompt';
+
+initPwaListeners();
+
+// Register offline service worker only for production builds, after first paint settles.
+if (import.meta.env.PROD && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .catch((err) => console.warn('Service worker registration skipped:', err));
+  });
+}
 
 const rootEl = document.getElementById('root');
 if (!rootEl) throw new Error('Missing #root element');

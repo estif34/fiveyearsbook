@@ -29,6 +29,8 @@ import { downloadBlob, formatFileTimestamp, peekBackupEncryption } from '../../l
 import { DocsLink } from '../../components/AppLink';
 import type { AppearanceSettings, EntryFontSize, ThemeMode } from '../../lib/types';
 import { ACCENT_THEMES } from '../../lib/types';
+import { computeBackupReminder, formatLastBackupLabel, getLastBackupAtMs, getNonEmptyEntryCount, recordBackupCompleted } from '../../lib/backupReminder';
+import { canPromptInstall, isRunningStandalone, promptInstall, subscribeInstallPrompt } from '../../lib/installPrompt';
 
 export function SettingsPage() {
   const {
@@ -78,6 +80,22 @@ export function SettingsPage() {
   const [eraseConfirmText, setEraseConfirmText] = useState('');
   const [customYearInput, setCustomYearInput] = useState(String(settings.customStartYear));
   const [customPromptsText, setCustomPromptsText] = useState(settings.customPrompts.join('\n'));
+  const [lastBackupMs, setLastBackupMs] = useState<number | null>(() => getLastBackupAtMs());
+  const [installAvailable, setInstallAvailable] = useState(() => canPromptInstall());
+  const [installed, setInstalled] = useState(() => isRunningStandalone());
+
+  React.useEffect(() => {
+    const onBackupDone = () => setLastBackupMs(getLastBackupAtMs());
+    const unsubInstall = subscribeInstallPrompt(() => {
+      setInstallAvailable(canPromptInstall());
+      setInstalled(isRunningStandalone());
+    });
+    window.addEventListener('fyb:backup-done', onBackupDone);
+    return () => {
+      window.removeEventListener('fyb:backup-done', onBackupDone);
+      unsubInstall();
+    };
+  }, []);
 
   const thisYear = new Date().getFullYear();
   const presetList: { preset: SpanPreset; title: string; desc: string }[] = [
@@ -103,6 +121,7 @@ export function SettingsPage() {
     try {
       const zip = await exportZip(exportPassword || undefined);
       downloadBlob(zip, `fiveyearsbook-${formatFileTimestamp()}${exportPassword ? '-encrypted' : ''}.zip`, 'application/zip');
+      recordBackupCompleted();
       setExportPassword('');
       setConfirmPassword('');
       toast(exportPassword ? 'Encrypted SQLite .zip backup downloaded. Keep your password safe!' : 'SQLite .zip backup downloaded.', 'success');
@@ -178,6 +197,11 @@ export function SettingsPage() {
   };
 
   const totalSnapshotsSize = useMemo(() => snapshots.reduce((s, x) => s + x.sizeBytes, 0), [snapshots]);
+  const backupReminder = computeBackupReminder({
+    lastBackupAtMs: lastBackupMs,
+    nonEmptyEntryCount: getNonEmptyEntryCount(entries),
+    nowMs: Date.now(),
+  });
 
   return (
     <div>
@@ -403,6 +427,37 @@ export function SettingsPage() {
               </div>
             </div>
           </div>
+
+          <div className="setting-row">
+            <div>
+              <div className="setting-row-label">Install on your device</div>
+              <div className="setting-row-desc">
+                {installed
+                  ? 'Fiveyearsbook is installed and running as a standalone app.'
+                  : 'Install Fiveyearsbook like a regular app with its own window and icon. It also works offline once loaded.'}
+              </div>
+            </div>
+            <div className="setting-row-control wide" style={{ justifyContent: 'flex-end' }}>
+              {installed ? (
+                <span className="pill pill-accent"><Check size={13} /> Installed</span>
+              ) : installAvailable ? (
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={async () => {
+                    const outcome = await promptInstall();
+                    if (outcome === 'accepted') toast('Installing Fiveyearsbook…', 'success');
+                  }}
+                >
+                  Install app
+                </button>
+              ) : (
+                <span className="field-hint" style={{ textAlign: 'right', marginTop: 0, maxWidth: 320 }}>
+                  Browser menu → <strong>Install app</strong> (Chrome/Edge/Android), or <strong>Share → Add to Home Screen</strong> on iPhone/iPad.
+                </span>
+              )}
+            </div>
+          </div>
         </section>
 
         {/* EXPORT & IMPORT */}
@@ -413,6 +468,27 @@ export function SettingsPage() {
               Inspired by Actual Budget’s portable backup model. The primary format is a <strong>.zip containing a real SQLite database</strong>, a SHA-256 checksummed manifest, and a README — readable by any SQLite tool on earth.
             </p>
           </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
+            <span className="pill" style={{ fontSize: 12 }}>{formatLastBackupLabel(lastBackupMs)}</span>
+            {lastBackupMs && (
+              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Reminders appear gently after 14 days without a backup
+              </span>
+            )}
+          </div>
+          {backupReminder.due && (
+            <div className="callout callout-info" style={{ marginBottom: 18 }}>
+              <ShieldCheck size={16} />
+              <div>
+                <strong>Worth a quick backup:</strong>{' '}
+                {lastBackupMs
+                  ? `It’s been ${backupReminder.daysSince} days since your last .zip backup on this browser.`
+                  : 'You have journal entries here but haven’t exported a .zip backup from this browser yet.'}{' '}
+                Downloading one below takes a couple of seconds and protects you if browser data is cleared.
+              </div>
+            </div>
+          )}
 
           <div className="export-cards">
             <div className="export-card recommended">

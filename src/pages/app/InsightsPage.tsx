@@ -116,6 +116,11 @@ export function InsightsPage() {
           <h1 className="page-title">Reflection analytics</h1>
           <p className="page-subtitle">A gentle mirror of your consistency — never a guilt trip. Streaks count entries dated today or earlier.</p>
         </div>
+        <div className="page-head-actions">
+          <AppLink to="/print" className="btn btn-secondary btn-sm">
+            Print / Save as PDF
+          </AppLink>
+        </div>
       </div>
 
       <div className="kpi-grid">

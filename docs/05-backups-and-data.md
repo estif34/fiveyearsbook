@@ -185,6 +185,16 @@ The import sequence (`previewImport` → modal → `importData` in `JournalConte
 - Restores journal settings from the backup.
 - Your previous entries are **not** immediately unrecoverable if you changed your mind — the pre-import local snapshot is listed under **Settings → Local snapshots**, where you can restore it in one click.
 
+## Last-backup tracking & gentle reminders
+
+Fiveyearsbook remembers when you last downloaded a `.zip` backup on that browser (`localStorage` key `fyb.lastBackupAt`, a timestamp):
+
+- **Settings → Export & import** shows a pill like *"Last .zip backup: today"* or *"Last .zip backup: 21 days ago"*.
+- A gentle reminder note appears in Settings — and a tiny amber dot appears on the top-bar **Backup .zip** button — only when:
+  - your journal is non-empty **and** you haven't exported a `.zip` from that browser after writing 5+ entries, **or**
+  - **14 or more days** have passed since your last `.zip` export.
+- Once you download a `.zip` (from either Settings or the top-bar button), the reminder clears immediately. This is intentionally calm and never pops up modals.
+
 ## Other export formats
 
 ### JSON (`.json`)

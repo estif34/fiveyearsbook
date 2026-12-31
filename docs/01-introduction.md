@@ -34,6 +34,8 @@ Fiveyearsbook keeps the emotional core and removes the limits.
 | **Reflection analytics** | Current and longest streaks, year progress percentage, week badges (`W1` through `W53` — ISO or simple), five-year span progress, word counts, moods, and weekday rhythm. |
 | **Heatmaps & calendar** | A GitHub-style contribution heatmap for a calendar year, the past 6 months, or the past 12 months, plus a month planner with entry previews. |
 | **Backups** | Actual Budget–style **`.zip` containing a real SQLite database** plus a checksummed manifest, with optional AES-256-GCM password encryption. Merge or replace import, automatic local snapshots, JSON and Markdown exports. |
+| **Installable & offline (PWA)** | Installable on desktop and mobile with app icons and a manifest. After the first online visit, a service worker caches the app shell and SQLite WASM engine so journaling works completely offline. |
+| **Print / PDF year review** | Print-ready book-formatted pages for a single year, your five-year span, or all entries — save via your browser's "Save as PDF". |
 | **Light & dark modes** | **Warm Paper** light theme and **Warm Ink** dark theme — warm, low-glare surfaces, never stark white or pure black. Six non-orange color themes (**Teal** by default, Indigo, Forest, Plum, Burgundy, and Ink) in warm light and dark modes, clean sans-serif interface typography, adjustable entry text size, an interactive 7-step app tour, and a keyboard shortcuts panel (`?`). |
 | **DOCS** | This documentation site, rendered from the exact `docs/*.md` files in the repository. |
 

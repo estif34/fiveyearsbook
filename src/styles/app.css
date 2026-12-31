@@ -1670,3 +1670,152 @@ button.heatmap-cell:hover {
     right: 16px;
   }
 }
+
+/* Print / Year review */
+.print-sheet {
+  background: #fcfaf5;
+  color: #26221c;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 44px 52px;
+  border: 1px solid #e3dccf;
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.print-cover {
+  border-bottom: 2px solid #26221c;
+  padding-bottom: 18px;
+  margin-bottom: 30px;
+}
+.print-brand {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+  margin-bottom: 8px;
+}
+.print-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+  color: #26221c;
+}
+.print-meta {
+  font-size: 12.5px;
+  color: #6e6659;
+  margin: 0;
+}
+.print-year-heading {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 650;
+  margin: 34px 0 18px;
+  padding-bottom: 8px;
+  border-bottom: 1.5px solid #d8d0c2;
+  color: #26221c;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+.print-entry {
+  margin-bottom: 22px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #ece6da;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.print-entry-date {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #4e463c;
+  margin-bottom: 6px;
+}
+.print-entry-prompt {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 14.5px;
+  color: #6e6659;
+  margin-bottom: 6px;
+}
+.print-entry-body {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  line-height: 1.72;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #26221c;
+}
+.print-entry-meta {
+  font-size: 11.5px;
+  color: #8b8273;
+  margin-top: 8px;
+}
+:root[data-theme='dark'] .print-sheet .empty-state h3 {
+  color: #26221c;
+}
+:root[data-theme='dark'] .print-sheet .empty-state {
+  color: #6e6659;
+}
+
+@media print {
+  @page {
+    margin: 16mm 15mm;
+  }
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body::before {
+    display: none !important;
+  }
+  .app-sidebar,
+  .app-topbar,
+  .app-mobile-bottom-nav,
+  .no-print,
+  .toast-stack,
+  .tour-layer,
+  .welcome-nudge {
+    display: none !important;
+  }
+  .app-shell {
+    display: block !important;
+  }
+  .app-main-col {
+    display: block !important;
+  }
+  .app-content {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+  .print-sheet {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+  .print-entry-body {
+    font-size: 11.5pt !important;
+    line-height: 1.6 !important;
+    color: #111111 !important;
+  }
+  .print-year-heading {
+    color: #000000 !important;
+  }
+}
+
+.backup-due-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c58b24;
+  border: 1.5px solid var(--bg-elevated);
+}

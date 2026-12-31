@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { fiveyearsbookPwaPlugin } from './vite.pwa.ts';
 
 export default defineConfig({
   base: process.env.VITE_BASE || '/',
-  plugins: [react()],
+  plugins: [react(), fiveyearsbookPwaPlugin()],
   server: {
     port: 5173,
     host: true,

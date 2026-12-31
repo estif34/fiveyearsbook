@@ -23,6 +23,7 @@ import { useToast } from '../../context/ToastContext';
 import { calculateStreaks } from '../../lib/stats';
 import { downloadBlob, formatFileTimestamp } from '../../lib/backup';
 import { getWeekInfo, todayKey } from '../../lib/date';
+import { computeBackupReminder, getLastBackupAtMs, getNonEmptyEntryCount, recordBackupCompleted } from '../../lib/backupReminder';
 import { isAppSubdomain, GITHUB_URL } from '../../lib/urls';
 
 const ONBOARDING_KEY = 'fyb.onboarding.v1';
@@ -52,6 +53,17 @@ export function AppLayout() {
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   const [tourOpen, setTourOpen] = React.useState(false);
   const [welcomeNudgeVisible, setWelcomeNudgeVisible] = React.useState(false);
+  const [lastBackupMs, setLastBackupMs] = React.useState<number | null>(() => getLastBackupAtMs());
+
+  React.useEffect(() => {
+    const refresh = () => setLastBackupMs(getLastBackupAtMs());
+    window.addEventListener('fyb:backup-done', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('fyb:backup-done', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   // Industry-standard first-visit onboarding:
   // - Never block the marketing homepage with a modal.
@@ -148,10 +160,17 @@ export function AppLayout() {
     navItems.find((item) => (item.end ? location.pathname === item.to || location.pathname === `${item.to}/` : location.pathname.startsWith(item.to))) ||
     navItems[0];
 
+  const reminder = computeBackupReminder({
+    lastBackupAtMs: lastBackupMs,
+    nonEmptyEntryCount: getNonEmptyEntryCount(entries),
+    nowMs: Date.now(),
+  });
+
   const handleQuickBackup = async () => {
     try {
       const zipBytes = await exportZip();
       downloadBlob(zipBytes, `fiveyearsbook-${formatFileTimestamp()}.zip`, 'application/zip');
+      recordBackupCompleted();
       toast('Backup downloaded as a SQLite .zip archive.', 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Backup failed', 'error');
@@ -237,9 +256,17 @@ export function AppLayout() {
               </span>
               <span className="save-mobile-short" style={{ display: 'none' }}>{saveState === 'saved' ? 'Saved' : 'Saving…'}</span>
             </div>
-            <button type="button" className="btn btn-secondary btn-sm topbar-backup-btn" onClick={handleQuickBackup} title="Download a .zip backup containing your SQLite database" disabled={!ready}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm topbar-backup-btn"
+              style={{ position: 'relative' }}
+              onClick={handleQuickBackup}
+              title={reminder.due ? 'It’s been a while since your last .zip backup — click to download one now' : 'Download a .zip backup containing your SQLite database'}
+              disabled={!ready}
+            >
               <Download size={14} />
               <span>Backup .zip</span>
+              {reminder.due && <span className="backup-due-dot" aria-label="Backup recommended" />}
             </button>
             <a
               href={GITHUB_URL}
