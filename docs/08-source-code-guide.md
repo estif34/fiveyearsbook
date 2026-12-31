@@ -34,7 +34,7 @@ A module-by-module map of the codebase for developers contributing to Fiveyearsb
 
 | Component | Purpose |
 | --- | --- |
-| `Logo.tsx` | `LogoMark` (a classic **flat-top fountain pen** with no pocket clip — smooth vintage cap, collar band ring, and leaf nib — on a high-contrast theme tile `--logo-tile-bg`), `LogoWordmark`, and `ThemeToggle`. `public/favicon.svg` uses the same pen mark in default Teal. |
+| `Logo.tsx` | `LogoMark` (a classic **rounded-cigar fountain pen** with no pocket clip — smooth curved cap, collar band ring, and leaf nib — on a high-contrast theme tile `--logo-tile-bg`), `LogoWordmark`, and `ThemeToggle`. `public/favicon.svg` uses the same pen mark in default Teal. |
 | `GithubIcon.tsx` | Inline GitHub mark SVG (lucide-react removed brand icons). |
 | `AppLink.tsx` | `SmartLink`, `AppLink`, `DocsLink`, `HomeLink` — render `<a>` for cross-origin targets and React Router `<Link>` for internal targets so subdomain and GitHub Pages base paths never break. |
 | `Modal.tsx` | Accessible dialog with Escape handling, Tab focus trap, backdrop click to close, body scroll lock, and focus restoration on close. |
