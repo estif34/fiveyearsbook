@@ -61,6 +61,14 @@ Want to see what five years of overlapping memories, heatmaps, and streaks feel 
 
 Fiveyearsbook includes a built-in, 7-step interactive tour that highlights real controls on real pages (it navigates you from the Five-Year Log to Calendar, Insights, Memories, and Backups).
 
+### How it appears on a first visit (industry standard)
+
+Following standard SaaS onboarding practice (like Linear, Notion, and Intercom):
+
+- **No forced modal on the homepage.** First-time visitors on the landing page are never interrupted by an automatic walkthrough — they have a prominent **Take a tour** button when they want it.
+- **One-time, non-blocking welcome card in the app.** The first time someone opens the application (and only the first time), a small welcome card appears in the bottom-right corner offering **Start tour** or **Start writing**. It never blocks the page.
+- **Never nagged twice.** Starting or dismissing that card writes a flag (`fyb.onboarding.v1`) to `localStorage`, so repeat visits never show it again. You can always launch the tour manually later.
+
 You can start it in four ways:
 
 1. Click **Take a tour** on the landing page (hero, Features, Shortcuts section, or footer CTA) — it opens the app with `?tour=1`.

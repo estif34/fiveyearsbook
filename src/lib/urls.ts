@@ -1,5 +1,7 @@
-export const MAIN_DOMAIN = 'fiveyearsbook.com';
-export const APP_DOMAIN = 'app.fiveyearsbook.com';
+// Domain configuration is env-overridable so users deploying to their own domain
+// can set VITE_MAIN_DOMAIN=journal.example.com (and optionally VITE_APP_DOMAIN) at build time.
+export const MAIN_DOMAIN = (import.meta.env?.VITE_MAIN_DOMAIN as string | undefined) || 'fiveyearsbook.com';
+export const APP_DOMAIN = (import.meta.env?.VITE_APP_DOMAIN as string | undefined) || `app.${MAIN_DOMAIN}`;
 export const MAIN_ORIGIN = `https://${MAIN_DOMAIN}`;
 export const APP_ORIGIN = `https://${APP_DOMAIN}`;
 export const GITHUB_URL = 'https://github.com/estif34/fiveyearsbook';
@@ -21,11 +23,20 @@ export function isAppSubdomain(): boolean {
 }
 
 export function isProductionMainHost(): boolean {
-  return hostname() === MAIN_DOMAIN || hostname() === `www.${MAIN_DOMAIN}`;
+  const h = hostname();
+  return h === MAIN_DOMAIN || h === `www.${MAIN_DOMAIN}`;
 }
 
 export function isProductionAppHost(): boolean {
   return hostname() === APP_DOMAIN;
+}
+
+/** True for non-local custom domains (used to route "Homepage" & "Docs" links back to main domain from a subdomain). */
+export function isCustomSubdomainHost(): boolean {
+  const h = hostname();
+  if (h === 'app.localhost') return false;
+  if (h.endsWith('.localhost')) return false;
+  return h.startsWith('app.');
 }
 
 export interface NavTarget {
@@ -68,8 +79,11 @@ export function appHref(subPath = ''): string {
 
 /** Link to the marketing homepage. */
 export function homeTarget(): NavTarget {
-  if (isProductionAppHost()) {
-    return { href: `${MAIN_ORIGIN}/`, external: true };
+  if (isCustomSubdomainHost()) {
+    // On any app.* domain, the parent domain hosts the landing page (unless explicit VITE_MAIN_DOMAIN differs, same result).
+    const h = hostname();
+    const parent = h.replace(/^app\./, '');
+    return { href: `https://${parent}/`, external: true };
   }
   if (hostname() === 'app.localhost') {
     return { href: 'http://localhost:5173/', external: true };
@@ -80,7 +94,11 @@ export function homeTarget(): NavTarget {
 /** Link to the DOCS site. */
 export function docsTarget(docPath = ''): NavTarget {
   const clean = docPath ? (docPath.startsWith('/') ? docPath : `/${docPath}`) : '';
-  if (isProductionAppHost() || hostname() === 'app.localhost') {
+  if (isCustomSubdomainHost()) {
+    const parent = hostname().replace(/^app\./, '');
+    return { href: `https://${parent}/docs${clean}`, external: true };
+  }
+  if (hostname() === 'app.localhost') {
     return { href: `${MAIN_ORIGIN}/docs${clean}`, external: true };
   }
   return { href: `/docs${clean}`, external: false };

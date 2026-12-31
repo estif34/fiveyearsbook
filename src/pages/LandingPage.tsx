@@ -155,6 +155,16 @@ export function LandingPage() {
             <SmartLink target={docsTarget()}>Docs</SmartLink>
           </nav>
           <div className="landing-nav-actions">
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="icon-btn"
+              aria-label="Open GitHub repository"
+              title="Open source on GitHub"
+            >
+              <GithubIcon size={19} />
+            </a>
             <ThemeToggle />
             <SmartLink target={appTarget()} className="btn btn-primary">
               <span>Open app</span>

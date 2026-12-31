@@ -94,6 +94,8 @@ async function run() {
     }
     // Nav bar must not contain "ritual"
     assert(!(await page.textContent('.landing-links')).toLowerCase().includes('ritual'), 'Top nav does not contain "ritual"');
+    // GitHub icon present in top bar linking to repo
+    assert(await page.locator('.landing-nav-actions a[href="https://github.com/estif34/fiveyearsbook"]').count() === 1, 'Top bar contains GitHub icon linking to the GitHub repo');
 
     // Live theme switcher on homepage
     await page.click('.theme-chip:has-text("Indigo")');
@@ -106,6 +108,19 @@ async function run() {
     await page.waitForURL('**/app?date=**');
     await page.waitForSelector('.year-column');
     assert((await page.textContent('.app-content')).includes('My very first line written straight from the homepage.'), 'First line appears in the Five-Year Log');
+
+    // Industry-standard first-visit onboarding: non-blocking welcome card appears once on first app visit.
+    await page.waitForSelector('.welcome-nudge', { timeout: 5000 });
+    assert(true, 'First app visit shows one-time non-blocking welcome tour prompt');
+    await page.click('.welcome-nudge button:has-text("Start tour")');
+    await page.waitForSelector('.tour-card');
+    assert(true, 'Clicking Start tour on welcome card launches guided tour');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.tour-card', { state: 'detached' });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.year-column');
+    await page.waitForTimeout(1300);
+    assert(await page.locator('.welcome-nudge').count() === 0, 'Welcome tour prompt never nags a second time after dismissal/completion');
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('.year-column');
     assert((await page.textContent('.app-content')).includes('My very first line written straight from the homepage.'), 'Entry persists after full page reload (IndexedDB + SQLite)');

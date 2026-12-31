@@ -25,6 +25,24 @@ import { downloadBlob, formatFileTimestamp } from '../../lib/backup';
 import { getWeekInfo, todayKey } from '../../lib/date';
 import { isAppSubdomain, GITHUB_URL } from '../../lib/urls';
 
+const ONBOARDING_KEY = 'fyb.onboarding.v1';
+
+function hasSeenWelcomeNudge(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDING_KEY) === 'done';
+  } catch {
+    return true; // if storage is blocked, don't nag on every render
+  }
+}
+
+function markWelcomeNudgeDone(): void {
+  try {
+    localStorage.setItem(ONBOARDING_KEY, 'done');
+  } catch {
+    // ignore
+  }
+}
+
 export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -33,15 +51,44 @@ export function AppLayout() {
   const { toast } = useToast();
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   const [tourOpen, setTourOpen] = React.useState(false);
+  const [welcomeNudgeVisible, setWelcomeNudgeVisible] = React.useState(false);
+
+  // Industry-standard first-visit onboarding:
+  // - Never block the marketing homepage with a modal.
+  // - Show a small, non-blocking welcome card the first time a user opens the app (once ever).
+  // - Explicit ?tour=1 links skip straight into the tour instead of showing the card.
+  React.useEffect(() => {
+    if (!ready || tourOpen) return;
+    if (searchParams.get('tour') === '1') return;
+    if (!hasSeenWelcomeNudge()) {
+      const id = window.setTimeout(() => setWelcomeNudgeVisible(true), 900);
+      return () => window.clearTimeout(id);
+    }
+  }, [ready, tourOpen, searchParams]);
+
+  const dismissNudge = () => {
+    markWelcomeNudgeDone();
+    setWelcomeNudgeVisible(false);
+  };
+
+  const startTourFromNudge = () => {
+    markWelcomeNudgeDone();
+    setWelcomeNudgeVisible(false);
+    setTourOpen(true);
+  };
 
   // Support ?tour=1 deep links (e.g. "Take a tour" button on the homepage).
   React.useEffect(() => {
-    if (searchParams.get('tour') === '1') setTourOpen(true);
+    if (searchParams.get('tour') === '1') {
+      markWelcomeNudgeDone();
+      setTourOpen(true);
+    }
   }, [searchParams]);
 
   // Custom events from Settings or modal so any child can open the tour / shortcuts.
   React.useEffect(() => {
     const onStartTour = () => {
+      markWelcomeNudgeDone();
       setShortcutsOpen(false);
       setTourOpen(true);
     };
@@ -137,7 +184,7 @@ export function AppLayout() {
         </nav>
 
         <div style={{ display: 'flex', gap: 4, marginTop: 10, padding: '0 4px' }}>
-          <button type="button" className="btn btn-ghost btn-sm" style={{ flex: 1, justifyContent: 'flex-start' }} onClick={() => setTourOpen(true)} title="Take a short guided tour of the app">
+          <button type="button" className="btn btn-ghost btn-sm" style={{ flex: 1, justifyContent: 'flex-start' }} onClick={() => { markWelcomeNudgeDone(); setTourOpen(true); }} title="Take a short guided tour of the app">
             <Compass size={14} /> Take a tour
           </button>
           <button type="button" className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => setShortcutsOpen(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
@@ -194,6 +241,16 @@ export function AppLayout() {
               <Download size={14} />
               <span>Backup .zip</span>
             </button>
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="icon-btn"
+              aria-label="GitHub repository"
+              title="Open source on GitHub"
+            >
+              <GithubIcon size={18} />
+            </a>
             <button type="button" className="icon-btn" onClick={() => setShortcutsOpen(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
               <Keyboard size={18} />
             </button>
@@ -225,6 +282,28 @@ export function AppLayout() {
           )}
         </main>
       </div>
+
+      {welcomeNudgeVisible && !tourOpen && (
+        <div className="welcome-nudge card" role="region" aria-label="Welcome to Fiveyearsbook">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+            <strong style={{ fontSize: 14, fontWeight: 600 }}>New to Fiveyearsbook?</strong>
+            <button type="button" className="icon-btn" style={{ width: 24, height: 24, margin: '-4px -6px 0 0' }} onClick={dismissNudge} aria-label="Dismiss welcome card">
+              <span style={{ fontSize: 16, lineHeight: 1 }}>×</span>
+            </button>
+          </div>
+          <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '6px 0 12px', lineHeight: 1.5 }}>
+            Take a 1-minute tour of the Five-Year Log, backups, and shortcuts — or just start writing on today’s page.
+          </p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={startTourFromNudge}>
+              <Compass size={13} /> Start tour
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={dismissNudge}>
+              Start writing
+            </button>
+          </div>
+        </div>
+      )}
 
       <TourOverlay open={tourOpen} onClose={closeTour} />
       <ShortcutsModal

@@ -24,12 +24,23 @@ npm ci
 npm run build
 ```
 
+### Deploying to a domain other than `fiveyearsbook.com`
+
+Domain constants default to `fiveyearsbook.com` and `app.fiveyearsbook.com`, but you can override them at **build time** using environment variables:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VITE_MAIN_DOMAIN` | `fiveyearsbook.com` | Root domain hosting the landing page and `/docs` |
+| `VITE_APP_DOMAIN` | `app.<VITE_MAIN_DOMAIN>` | Subdomain hosting the main app |
+
+If you use another domain (say `myjournal.com`), set `VITE_MAIN_DOMAIN=myjournal.com` in your host's build environment. Even without it, `/app` on any domain works, and any host starting with `app.` automatically serves the app at `/`.
+
 Output is in `dist/`:
 
 - `dist/index.html` — entry HTML (note the inline pre-paint theme script that prevents dark-mode flash)
 - `dist/assets/index-*.js`, `dist/assets/index-*.css` — content-hashed bundles
 - `dist/assets/sql-wasm-*.wasm` — SQLite engine
-- `dist/favicon.svg`, `dist/_redirects`, `dist/robots.txt`, `dist/sitemap.xml`
+- `dist/favicon.svg`, `dist/_redirects`, `dist/_headers`, `dist/robots.txt`, `dist/sitemap.xml` (`_headers` sets immutable year-long caching on hashed `/assets/*` and revalidation on `/index.html` for Cloudflare Pages and Netlify)
 
 ## 2. SPA fallback (required)
 

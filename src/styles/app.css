@@ -1651,3 +1651,22 @@ button.heatmap-cell:hover {
   justify-content: space-between;
   gap: 8px;
 }
+
+/* One-time first-visit welcome card (non-blocking, bottom-right above toasts/nav) */
+.welcome-nudge {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: min(340px, calc(100vw - 32px));
+  z-index: 950;
+  padding: 16px 18px;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-lg);
+  animation: modalIn 220ms var(--ease-out);
+}
+@media (max-width: 1024px) {
+  .welcome-nudge {
+    bottom: 84px;
+    right: 16px;
+  }
+}
