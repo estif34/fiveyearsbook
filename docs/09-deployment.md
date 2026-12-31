@@ -153,6 +153,82 @@ Add DNS records at your registrar/DNS provider:
 
 **On Netlify:** add `fiveyearsbook.com`, `www.fiveyearsbook.com`, and `app.fiveyearsbook.com` under *Domain management*, then point `app` CNAME to your Netlify site hostname.
 
+## Step-by-step runbook: Namecheap domain → Cloudflare DNS → Cloudflare Pages
+
+This is the recommended production path for `fiveyearsbook.com` + `app.fiveyearsbook.com`. It costs **$0/month** for hosting on Cloudflare's Free plan, and your domain **stays registered and renewing at Namecheap** (you are not transferring the domain, only changing which company serves DNS).
+
+Why change nameservers from Namecheap BasicDNS to Cloudflare? Because standard DNS does not allow a `CNAME` record on a root/apex domain (`fiveyearsbook.com`), and Cloudflare Pages does not give fixed root A-record IPs. Cloudflare DNS uses **CNAME flattening** at the apex, and integrating Cloudflare DNS with Cloudflare Pages auto-creates DNS records and auto-issues SSL for both the root domain and `app` subdomain in one click.
+
+### Step 1 — Add the domain to Cloudflare (free)
+
+1. Sign in (or sign up) at [dash.cloudflare.com](https://dash.cloudflare.com).
+2. Go to **Domains → Onboard a domain** (or **Add a site**) and enter `fiveyearsbook.com`.
+3. Choose the **Free** plan.
+4. Cloudflare scans existing DNS records and displays **two Cloudflare nameservers** specific to your account (for example `ada.ns.cloudflare.com` and `bob.ns.cloudflare.com`). Copy both exactly as Cloudflare gives them to you.
+
+### Step 2 — Point Namecheap nameservers to Cloudflare
+
+1. Sign in to [namecheap.com](https://www.namecheap.com) → **Domain List**.
+2. Click **Manage** next to `fiveyearsbook.com`.
+3. Find **Nameservers** → change the dropdown from `Namecheap BasicDNS` to **Custom DNS**.
+4. Paste the **two nameservers from Cloudflare** (one per line/field). Remove `dns1.registrar-servers.com` and `dns2.registrar-servers.com` from the list.
+5. Click the **green checkmark (✓)** to save.
+
+Propagation usually completes in **5–30 minutes** (occasionally up to a few hours). Return to Cloudflare's domain **Overview** page — once it says **Active**, DNS is live. Verify from any terminal with:
+
+```bash
+curl -s "https://dns.google/resolve?name=fiveyearsbook.com&type=NS"
+# Answer "data" should contain your *.ns.cloudflare.com nameservers, not registrar-servers.com
+```
+
+### Step 3 — Connect the GitHub repo to Cloudflare Pages
+
+1. In Cloudflare dashboard go to **Workers & Pages → Create** → choose **Pages** → **Connect to Git** (in newer UI: **Create application → Pages → Connect to Git**).
+2. Authorize the Cloudflare GitHub integration and select repository **`estif34/fiveyearsbook`**.
+3. Set build settings:
+   - **Project name:** e.g. `fiveyearsbook` (becomes `fiveyearsbook.pages.dev`)
+   - **Production branch:** `main`
+   - **Framework preset:** `Vite`
+   - **Build command:** `npm run build`
+   - **Build output directory:** `dist`
+   - Do **not** set `VITE_BASE` (it defaults to `/`, which is what root domains need).
+4. Under **Settings → Environment variables (or Variables and Secrets) → Production**, add:
+   - `NODE_VERSION` = `22` (Vite 8 requires Node `^20.19` or `>=22.12`).
+5. Click **Save and Deploy**. The first build takes ~1–2 minutes and publishes to `https://<project-name>.pages.dev`.
+
+Our `public/_redirects` (`/* /index.html 200`) and `public/_headers` are in `dist/` automatically, so Cloudflare Pages serves clean SPA routes (`/app/settings`, `/docs/...`) on refresh and caches hashed assets immutably.
+
+### Step 4 — Attach custom domains to the Pages project
+
+In your Pages project → **Custom domains** tab → **Set up a custom domain**, add each of these (one at a time) and click **Activate domain** when prompted to create its DNS record:
+
+1. `fiveyearsbook.com` — serves the landing page and `/docs`
+2. `app.fiveyearsbook.com` — serves the Five-Year Log app at `/` (auto-redirects "Homepage" and "Docs" links back to `fiveyearsbook.com`)
+3. *(Optional)* `www.fiveyearsbook.com` — also works as a landing page URL
+
+Because the DNS zone is on Cloudflare, each CNAME is added automatically and a Universal SSL certificate is issued for each hostname within a few minutes.
+
+In Cloudflare's domain zone under **SSL/TLS → Edge Certificates**, also turn **Always Use HTTPS** ON so `http://` links redirect to `https://`. HTTPS is required by browsers for the Web Crypto API (`crypto.subtle`) used by password-encrypted backups.
+
+### Step 5 — Verify and move any test entries
+
+Checklist after SSL finishes provisioning:
+
+- `https://fiveyearsbook.com` loads the landing page.
+- Clicking **Open app** on the landing page goes to `https://app.fiveyearsbook.com/` (Five-Year Log, not landing).
+- On `https://app.fiveyearsbook.com`, click the logo → goes back to `https://fiveyearsbook.com/`; click Docs → `https://fiveyearsbook.com/docs`.
+- Hard refresh on `https://app.fiveyearsbook.com/insights` works without a 404.
+- Padlock icon shows valid HTTPS on both domains.
+
+> [!NOTE]
+> Browser storage (IndexedDB and `localStorage`) is scoped per origin. Any test entries saved on `estif34.github.io/fiveyearsbook` stay on that domain. To move them to `fiveyearsbook.com`, open Settings on the old URL, click **Download SQLite .zip**, then on `fiveyearsbook.com` or `app.fiveyearsbook.com` go to Settings → drop that `.zip` into Import and choose **Merge**.
+
+### Ongoing deploys
+
+Once connected via Git, every `git push` to `main` automatically builds and deploys to Cloudflare Pages (~1 minute) — no GitHub Actions secrets needed. Pull requests automatically get preview URLs like `https://<hash>.<project>.pages.dev`. Our GitHub Pages workflow can keep running alongside it as a separate backup preview mirror.
+
+---
+
 ## 4. GitHub Pages (free preview URL before DNS is ready)
 
 This repository includes `.github/workflows/deploy-pages.yml` which builds and deploys to GitHub Pages.
