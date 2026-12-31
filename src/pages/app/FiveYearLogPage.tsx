@@ -289,15 +289,39 @@ export function FiveYearLogPage() {
             <p className="prompt-banner-text">“{prompt.text}”</p>
           </div>
           <div className="prompt-banner-actions">
-            {(() => {
-              const targetYear = years.includes(thisYear) && selectedDate === today ? thisYear : years.includes(yearOf(selectedDate)) ? yearOf(selectedDate) : years.includes(thisYear) ? thisYear : years[4];
-              const targetDate = makeDateKey(targetYear, monthDay);
-              return (
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEditorFor(targetDate, true)}>
-                  <Sparkles size={13} /> Answer question
-                </button>
-              );
-            })()}
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                // Always take the user straight to TODAY's entry with today's question attached.
+                setSpanOffset(0);
+                setDismissedAutoDates((prev) => {
+                  if (!prev.has(today)) return prev;
+                  const next = new Set(prev);
+                  next.delete(today);
+                  return next;
+                });
+                if (selectedDate !== today) {
+                  setSelectedDate(today);
+                }
+                setOpenDates((prev) => {
+                  const next = new Map(prev);
+                  next.set(today, prompt.text);
+                  return next;
+                });
+                // Scroll today's editor directly into view and focus its textarea.
+                window.setTimeout(() => {
+                  const container = editorRefs.current.get(today);
+                  if (container) {
+                    container.scrollIntoView({ behavior: 'auto', block: 'center' });
+                    const textarea = container.querySelector('textarea');
+                    if (textarea) textarea.focus({ preventScroll: true });
+                  }
+                }, 60);
+              }}
+            >
+              <Sparkles size={13} /> Answer question
+            </button>
             <button type="button" className="icon-btn" onClick={() => setPromptDismissed(true)} aria-label="Hide question for now" title="Hide for now">
               <X size={16} />
             </button>

@@ -1,7 +1,6 @@
 import React from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BookOpen,
   CalendarDays,
   Columns3,
   Compass,
@@ -16,15 +15,14 @@ import {
 import { LogoWordmark, ThemeToggle } from '../../components/Logo';
 import { TourOverlay } from '../../components/TourOverlay';
 import { ShortcutsModal } from '../../components/ShortcutsModal';
-import { GithubIcon } from '../../components/GithubIcon';
-import { DocsLink, HomeLink } from '../../components/AppLink';
+import { HomeLink } from '../../components/AppLink';
 import { useJournal } from '../../context/JournalContext';
 import { useToast } from '../../context/ToastContext';
 import { calculateStreaks } from '../../lib/stats';
 import { downloadBlob, formatFileTimestamp } from '../../lib/backup';
 import { getWeekInfo, todayKey } from '../../lib/date';
 import { computeBackupReminder, getLastBackupAtMs, getNonEmptyEntryCount, recordBackupCompleted } from '../../lib/backupReminder';
-import { isAppSubdomain, GITHUB_URL } from '../../lib/urls';
+import { isAppSubdomain } from '../../lib/urls';
 
 const ONBOARDING_KEY = 'fyb.onboarding.v1';
 
@@ -229,12 +227,8 @@ export function AppLayout() {
           </NavLink>
         </div>
 
-        <div className="sidebar-footer-links">
-          <HomeLink>Homepage</HomeLink>
-          <DocsLink>Docs</DocsLink>
-          <a href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="GitHub repository" title="Open source on GitHub">
-            <GithubIcon size={15} />
-          </a>
+        <div className="sidebar-footer-links" style={{ justifyContent: 'flex-start' }}>
+          <HomeLink>← Back to homepage</HomeLink>
         </div>
       </aside>
 
@@ -268,23 +262,10 @@ export function AppLayout() {
               <span>Backup .zip</span>
               {reminder.due && <span className="backup-due-dot" aria-label="Backup recommended" />}
             </button>
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="icon-btn"
-              aria-label="GitHub repository"
-              title="Open source on GitHub"
-            >
-              <GithubIcon size={18} />
-            </a>
             <button type="button" className="icon-btn" onClick={() => setShortcutsOpen(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
               <Keyboard size={18} />
             </button>
             <ThemeToggle />
-            <DocsLink to="" className="icon-btn" >
-              <span title="Documentation" style={{ display: 'inline-flex' }}><BookOpen size={18} /></span>
-            </DocsLink>
           </div>
         </header>
 
@@ -295,7 +276,6 @@ export function AppLayout() {
               <p style={{ marginBottom: 20 }}>{initError}</p>
               <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
                 <button className="btn btn-primary" onClick={() => window.location.reload()}>Reload app</button>
-                <DocsLink to="" className="btn btn-secondary">Read troubleshooting docs</DocsLink>
               </div>
             </div>
           ) : !ready ? (
@@ -319,7 +299,7 @@ export function AppLayout() {
             </button>
           </div>
           <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '6px 0 12px', lineHeight: 1.5 }}>
-            A 1-minute tour of the log, backups, and shortcuts — or start writing now.
+            A quick tour of the log, search, stats, and backups — or start writing now.
           </p>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn btn-primary btn-sm" onClick={startTourFromNudge}>
@@ -332,7 +312,7 @@ export function AppLayout() {
         </div>
       )}
 
-      <TourOverlay open={tourOpen} onClose={closeTour} />
+      {tourOpen && <TourOverlay onClose={closeTour} />}
       <ShortcutsModal
         open={shortcutsOpen}
         onClose={() => setShortcutsOpen(false)}

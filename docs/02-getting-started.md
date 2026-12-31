@@ -63,7 +63,7 @@ Search (`/`) uses fuzzy matching on top of exact and prefix matching — misspel
 
 ## Guided tour
 
-Fiveyearsbook includes a built-in, 7-step interactive tour that highlights real controls on real pages (it navigates you from the Five-Year Log to Calendar, Insights, Memories, and Backups).
+Fiveyearsbook includes a built-in, 6-step interactive tour focused on the core features with **one spotlight per step**: Five-Year Log → Write & daily question → Search → Streaks & Insights → Start-year preferences → SQLite `.zip` backups.
 
 ### How it appears on a first visit (industry standard)
 
@@ -86,7 +86,7 @@ During the tour:
 - Both the relevant **sidebar link** and the **page section** are spotlighted together (and the sidebar link turns active). On small mobile screens only visible page elements are outlined.
 - Click **Next** / **Back** or press **`→` / `←`** to move between steps.
 - Press **`Esc`** or click **Skip tour** / **`×`** to close the tour (and remove `tour=1` from the URL).
-- Click **Finish** on step 7 to return to normal writing.
+- Click **Done** on the last step to return to normal writing.
 
 ## Keyboard shortcuts
 

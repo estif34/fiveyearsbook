@@ -276,14 +276,20 @@ async function run() {
     }
     await mPage.goto(`${BASE}/`, { waitUntil: 'networkidle' });
     assert(await mPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Mobile landing page has no horizontal overflow');
+    const openAppBox = await mPage.locator('.landing-nav-actions a:has-text("Open app")').boundingBox();
+    assert(openAppBox && openAppBox.x + openAppBox.width <= 390, 'Open app button on mobile landing stays inside frame at 390px');
+    await mPage.setViewportSize({ width: 360, height: 800 });
+    await mPage.waitForTimeout(200);
+    const openAppBox360 = await mPage.locator('.landing-nav-actions a:has-text("Open app")').boundingBox();
+    assert(openAppBox360 && openAppBox360.x + openAppBox360.width <= 360, 'Open app button on mobile landing stays inside frame at 360px');
     await mobileCtx.close();
 
     console.log('\n[11] Guided tour, shortcuts modal & Five-Year Log shortcuts');
     await page.goto(`${BASE}/app?tour=1`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.tour-card');
-    assert((await page.textContent('.tour-card')).includes('Step 1 of 7'), 'Guided tour opens at Step 1 of 7 from ?tour=1');
+    assert((await page.textContent('.tour-card')).includes('Step 1 of 6'), 'Guided tour opens at Step 1 of 6 from ?tour=1');
     await page.click('.tour-card button:has-text("Next")');
-    await page.waitForFunction(() => document.querySelector('.tour-card')?.textContent?.includes('Step 2 of 7'));
+    await page.waitForFunction(() => document.querySelector('.tour-card')?.textContent?.includes('Step 2 of 6'));
     assert(true, 'Clicking Next advances tour to Step 2');
     await page.keyboard.press('Escape');
     await page.waitForSelector('.tour-card', { state: 'detached' });
@@ -397,25 +403,43 @@ async function run() {
     assert((await page.textContent('.app-content')).includes('My very first line written straight from the homepage.'), 'Fuzzy search finds entry despite typo ("firsst")');
     assert((await page.locator('.entry-body mark').count()) > 0, 'Fuzzy search highlights matched word in entry');
 
-    // Fast tour: step 4 highlights Calendar in sidebar AND spotlights page; sidebar becomes active
+    // Revised tour: single spotlight per step, Search included, spotlight matches target box after scroll
     await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.year-column');
+    assert(await page.locator('.app-topbar a[href*="github"], .app-topbar a[href*="docs"], .app-sidebar a:has-text("Docs"), .app-sidebar a[href*="github"]').count() === 0, 'No GitHub or Docs icons/links inside the app shell');
     await page.click('.app-sidebar button:has-text("Take a tour")');
-    await page.waitForSelector('.tour-card-docked');
-    // Move to step 4 (Calendar & heatmap)
-    for (const expectedTitle of ['Prompts & writing', 'Your five-year window', 'Calendar & heatmap']) {
-      await page.click('.tour-card-docked button:has-text("Next")');
-      await page.waitForFunction((expected) => {
-        const el = document.querySelector('.tour-title');
-        return el && getComputedStyle(el).visibility === 'visible' && el.textContent === expected;
-      }, expectedTitle);
-    }
-    assert(page.url().includes('/calendar'), 'Tour navigated to Calendar route for step 4');
-    assert(await page.locator('[data-nav="calendar"]').evaluate((el) => el.classList.contains('active')), 'Sidebar Calendar link is active during tour Calendar step');
-    const cutouts = await page.locator('mask#fyb-tour-mask rect[fill="black"]').count();
-    assert(cutouts >= 2, `Tour spotlights both sidebar and page content simultaneously (${cutouts} cutouts)`);
+    await page.waitForSelector('.tour-card-floating');
+    await page.click('.tour-card-floating button:has-text("Next")');
+    await page.click('.tour-card-floating button:has-text("Next")'); // -> step 3: Search
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.tour-title');
+      return el && getComputedStyle(el).visibility === 'visible' && el.textContent === 'Search';
+    });
+    assert(page.url().includes('/search'), 'Tour includes Search and navigates to /search');
+    assert(await page.locator('[data-nav="search"]').evaluate((el) => el.classList.contains('active')), 'Sidebar Search link is active during Search tour step');
+    assert(await page.locator('.tour-spotlight').count() === 1, 'Tour uses a single spotlight target per step');
+    await page.waitForTimeout(300);
+    const align = await page.evaluate(() => {
+      const spot = document.querySelector('.tour-spotlight').getBoundingClientRect();
+      const target = document.querySelector('.search-bar-wrap').getBoundingClientRect();
+      return { spotLeft: spot.left, targetLeft: target.left, spotTop: spot.top, targetTop: target.top, cardRect: document.querySelector('.tour-card-floating').getBoundingClientRect().toJSON() };
+    });
+    assert(Math.abs(align.spotLeft - align.targetLeft) < 20 && Math.abs(align.spotTop - align.targetTop) < 20, `Spotlight aligns with search bar after scroll (left diff ${Math.abs(align.spotLeft - align.targetLeft).toFixed(1)}px, top diff ${Math.abs(align.spotTop - align.targetTop).toFixed(1)}px)`);
+    assert(align.cardRect.bottom <= 960 && align.cardRect.right <= 1440, 'Tour card stays inside viewport frame');
     await page.keyboard.press('Escape');
-    await page.waitForSelector('.tour-card-docked', { state: 'detached' });
+    await page.waitForSelector('.tour-card-floating', { state: 'detached' });
+
+    // Answer question goes straight to TODAY's entry with prompt attached & editor focused
+    const todayDateStr = new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
+    await page.goto(`${BASE}/app?date=2025-05-14`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.prompt-banner');
+    await page.click('.prompt-banner button:has-text("Answer question")');
+    await page.waitForFunction(() => {
+      const chip = document.querySelector('.year-column.is-current-year .editor-prompt-chip');
+      return Boolean(chip && chip.textContent.trim().length > 10) && document.activeElement?.tagName === 'TEXTAREA';
+    });
+    assert(page.url().includes(`date=${todayDateStr}`), 'Answer question jumps directly to today in the Five-Year Log');
+    assert(await page.locator('.year-column.is-current-year .editor-prompt-chip').count() === 1, 'Question is attached inside today’s open editor');
 
     assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
     console.log('\n✔ All E2E browser tests passed.');

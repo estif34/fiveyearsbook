@@ -40,7 +40,7 @@ A module-by-module map of the codebase for developers contributing to Fiveyearsb
 | `Modal.tsx` | Accessible dialog with Escape handling, Tab focus trap, backdrop click to close, body scroll lock, and focus restoration on close. |
 | `EntryEditor.tsx` | Auto-resizing serif editor with mood selector (`MOODS` constant: Heavy/Low/Okay/Good/Bright), tag chips, prompt chip, word counter, `localStorage` draft recovery, and keyboard save shortcuts. |
 | `EntryCard.tsx` | Read-only entry display with prompt snapshot, mood label, clickable tag links, edit-in-place toggle, and confirmation modal before deleting. Also exports `highlightText` via query token matching. |
-| `TourOverlay.tsx` | Fast, docked 7-step guided tour: `useLayoutEffect` synchronous measurement (no smooth-scroll lag), `visibility`-gated text so step copy never appears before its spotlight, SVG `<mask>` multi-spotlights highlighting both sidebar links and page sections at once, keyboard (`←` / `→` / `Esc`) support, and `?tour=1` deep links. |
+| `TourOverlay.tsx` | Fast 6-step single-spotlight tour (Log, Write, Search, Insights, Start year, `.zip` Backups). Mounted fresh per session, `useLayoutEffect` instant scroll + measurement before paint, text hidden until its spotlight is measured, no position transitions on the spotlight so it stays locked to the target rect during scroll, keyboard (`←` / `→` / `Esc`) support and `?tour=1` deep links. |
 | `ShortcutsModal.tsx` | Renders the shared keyboard shortcut reference (`ShortcutsList` and `ShortcutsModal`) from `src/lib/shortcuts.ts`. |
 | `Heatmap.tsx` | GitHub-style week-column heatmap with month labels, weekday labels, fixed-position tooltip (never clipped by scroll containers), legend, and click-to-open date callback. |
 

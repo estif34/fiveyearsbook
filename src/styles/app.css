@@ -1845,3 +1845,18 @@ button.heatmap-cell:hover {
     bottom: 82px !important;
   }
 }
+
+/* Single-spotlight tour card */
+.tour-spotlight {
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(14, 18, 15, 0.55);
+  border: 2px solid var(--accent-button-bg);
+  pointer-events: none;
+  /* No position transition: spotlight stays glued to element rect during instant scroll. */
+}
+.tour-card-floating {
+  animation: none !important;
+  max-height: calc(100vh - 24px);
+  overflow-y: auto;
+  padding: 16px 20px 16px;
+}

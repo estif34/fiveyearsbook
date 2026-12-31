@@ -1141,3 +1141,34 @@
   .compact-band { padding: 26px 22px; }
   .compact-shortcut-inline { display: none; }
 }
+
+/* Ensure Open app in top bar never overflows on narrow phones / PWA viewports */
+@media (max-width: 760px) {
+  .landing-nav-inner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .landing-nav-actions {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .landing-nav-actions .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .landing-nav-actions .btn {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
+  .landing-nav .logo-mark {
+    width: 26px;
+    height: 26px;
+  }
+  .landing-nav .logo-text {
+    font-size: 16.5px;
+  }
+  .brand-home {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+}

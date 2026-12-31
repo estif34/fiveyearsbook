@@ -49,6 +49,14 @@ export function EntryEditor({
   const [promptText, setPromptText] = useState<string | null>(entry?.promptText ?? initialPromptText ?? null);
   const [hasDraft, setHasDraft] = useState(false);
 
+  // Update attached prompt if parent changes initialPromptText after editor is already mounted
+  // (e.g. clicking "Answer question" while today's editor is already open).
+  useEffect(() => {
+    if (!entry && initialPromptText) {
+      setPromptText(initialPromptText);
+    }
+  }, [initialPromptText, entry]);
+
   // Restore unsaved local draft if present.
   useEffect(() => {
     if (entry) return;
