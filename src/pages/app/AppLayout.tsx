@@ -2,13 +2,13 @@ import React from 'react';
 import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
-  Columns3,
   Compass,
   Download,
   Flame,
   Hourglass,
   Keyboard,
   Lock,
+  Rows3,
   Search,
   SlidersHorizontal,
   TrendingUp,
@@ -143,7 +143,7 @@ export function AppLayout() {
   const rootTo = onSubdomain ? '/' : '/app';
 
   const navItems = [
-    { to: rootTo, end: true, label: 'Five-Year Log', short: 'Log', icon: Columns3, key: 'log' },
+    { to: rootTo, end: true, label: 'Five-Year Log', short: 'Log', icon: Rows3, key: 'log' },
     { to: `${base}/calendar`, end: false, label: 'Calendar', short: 'Calendar', icon: CalendarDays, key: 'calendar' },
     { to: `${base}/insights`, end: false, label: 'Insights', short: 'Insights', icon: TrendingUp, key: 'insights' },
     { to: `${base}/memories`, end: false, label: 'Past & future', short: 'Memories', icon: Hourglass, key: 'memories' },

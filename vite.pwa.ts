@@ -30,7 +30,7 @@ export function fiveyearsbookPwaPlugin(): Plugin {
         display: 'standalone',
         orientation: 'any',
         background_color: '#f6f2ea',
-        theme_color: '#17746d',
+        theme_color: '#f6f2ea',
         categories: ['lifestyle', 'productivity', 'books'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },

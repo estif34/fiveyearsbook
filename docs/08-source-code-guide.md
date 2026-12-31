@@ -45,6 +45,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, a
 | `urls.ts` | Domain and cross-host URL helpers | `appTarget`, `appHref`, `homeTarget`, `docsTarget`, `docsHref`, `isAppSubdomain`, `MAIN_ORIGIN`, `GITHUB_URL` |
 | `vault.ts` | Encrypted Vault envelope (`FYBV1` magic + salt + IV + AES-GCM ciphertext), PBKDF2 key derivation (`deriveVaultKey`), blob encrypt/decrypt, PIN hashing/verification, `VaultConfig` localStorage helpers | `encryptBlobWithKey`, `decryptBlobWithKey`, `deriveVaultKey`, `hashPin`, `verifyPin`, `isVaultBlob`, `readVaultConfig`, `writeVaultConfig`, `VAULT_ITERATIONS` |
 | `storageHealth.ts` | `navigator.storage.persisted`/`persist`/`estimate` helpers and byte formatting | `getStorageHealth`, `requestPersistentStorage`, `formatBytes` |
+| `systemBars.ts` | Replaces `<meta name="theme-color">` and `<meta name="color-scheme">` nodes on light/dark switches so Android Chrome repaints system navigation bars | `applySystemBarsTheme` |
 | `shortcuts.ts` | Keyboard shortcut metadata (single source) | `SHORTCUT_GROUPS` |
 | `hooks.ts` | Cross-host navigation hook | `useOpenLogDate`, `escapeRegExp` |
 

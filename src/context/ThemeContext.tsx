@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AppearanceSettings } from '../lib/types';
+import { applySystemBarsTheme } from '../lib/systemBars';
 
 const STORAGE_KEY = 'fyb.appearance.v3';
 const LEGACY_STORAGE_KEYS = ['fyb.appearance.v2', 'fyb.appearance.v1'];
@@ -78,10 +79,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // storage blocked
     }
-    // Keep Android system status/navigation bars and PWA title bar in sync with surface color
-    // so there is never a stuck strip below the bottom navigation when switching themes.
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', resolvedTheme === 'dark' ? '#211e1b' : '#fcfaf5');
+    // Update Android system status & 3-button navigation bars by replacing meta nodes
+    // (setAttribute alone is ignored by Android Chrome navigation bar in many versions).
+    applySystemBarsTheme(resolvedTheme);
   }, [appearance, resolvedTheme]);
 
   const setMode = useCallback((mode: AppearanceSettings['mode']) => setAppearance((a) => ({ ...a, mode })), []);

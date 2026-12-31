@@ -50,6 +50,13 @@
             ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
             : (mode || 'light');
           document.documentElement.dataset.theme = resolved;
+          var tc = resolved === 'dark' ? '#211e1b' : '#fcfaf5';
+          var mtc = document.querySelector('meta[name="theme-color"]');
+          if (mtc) mtc.setAttribute('content', tc);
+          var mcs = document.createElement('meta');
+          mcs.setAttribute('name', 'color-scheme');
+          mcs.setAttribute('content', resolved === 'dark' ? 'dark' : 'light');
+          document.head.appendChild(mcs);
           document.documentElement.dataset.accent = (parsed && parsed.accent) || 'teal';
           var fs = parsed ? parsed.fontSize : oldFont;
           if (fs) document.documentElement.dataset.fontSize = fs;

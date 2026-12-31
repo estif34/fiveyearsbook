@@ -159,13 +159,16 @@ async function run() {
     await waitForSavedLocally(page);
 
     console.log('\n[4] Light & dark mode persistence');
+    assert(await page.locator('[data-nav="log"] svg.lucide-rows-3, [data-nav="log"] svg.lucide-rows3').count() === 1, 'Five-Year Log sidebar icon is stacked rows (Rows3)');
     await page.click('button[aria-label="Switch to dark mode"]');
     await page.waitForTimeout(250);
     assert((await page.getAttribute('html', 'data-theme')) === 'dark', 'Dark mode sets data-theme="dark"');
+    assert((await page.getAttribute('meta[name="theme-color"]', 'content')) === '#211e1b' && (await page.getAttribute('meta[name="color-scheme"]', 'content')) === 'dark', 'Dark mode sets theme-color surface and color-scheme dark meta for Android system bars');
     await page.reload({ waitUntil: 'networkidle' });
     assert((await page.getAttribute('html', 'data-theme')) === 'dark', 'Dark mode persists across reload');
     await page.click('button[aria-label="Switch to light mode"]');
     await page.waitForTimeout(200);
+    assert((await page.getAttribute('meta[name="theme-color"]', 'content')) === '#fcfaf5' && (await page.getAttribute('meta[name="color-scheme"]', 'content')) === 'light', 'Light mode restores surface theme-color and color-scheme light meta');
 
     console.log('\n[5] Sample journal load & clean removal');
     await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
@@ -339,6 +342,7 @@ async function run() {
     assert(manifestRes.ok(), 'PWA manifest.webmanifest is served');
     const manifestJson = await manifestRes.json();
     assert(manifestJson.name === 'Fiveyearsbook' && manifestJson.display === 'standalone' && manifestJson.icons.length === 3, 'Manifest declares standalone app with 3 icons');
+    assert(manifestJson.theme_color === '#f6f2ea', 'Manifest theme_color is neutral warm paper (not hardcoded teal)');
     const iconRes = await page.request.get(new URL(manifestJson.icons[0].src, `${BASE}/manifest.webmanifest`).toString());
     assert(iconRes.ok(), 'Manifest icon-192.png is served (HTTP 200)');
 

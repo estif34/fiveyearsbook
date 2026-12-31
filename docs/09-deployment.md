@@ -204,3 +204,9 @@ To enable on a new fork:
 2. Keep `deploy-pages.yml` and `ci.yml` unchanged.
 
 Do not commit a `public/CNAME` file unless you are intentionally pointing a custom domain at GitHub Pages (and note GitHub Pages natively binds only one custom domain per site, which is why a single Cloudflare/Netlify/Vercel project is better for both root and `app` subdomain).
+
+## Android PWA system bars note
+
+The manifest `theme_color` defaults to warm paper (`#f6f2ea`, not a brand accent) so initial WebAPK window chrome is neutral. At runtime `src/lib/systemBars.ts` replaces `<meta name="theme-color">` and `<meta name="color-scheme">` nodes on every light/dark switch so Android Chrome repaints the 3-button navigation bar and adjusts its button icon contrast. Colors match the app's solid bottom navigation surface (`#fcfaf5` light, `#211e1b` dark).
+
+On already-installed Android WebAPKs, the manifest `theme_color` cached inside the WebAPK wrapper updates when Chrome refreshes the WebAPK or when re-adding to Home Screen; runtime `<meta>` updates apply immediately to in-app theme switches.
