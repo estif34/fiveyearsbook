@@ -52,7 +52,7 @@ Contents of `dist/`:
 
 | File | Host | How SPA routes work |
 | --- | --- | --- |
-| `wrangler.jsonc` | Cloudflare Workers Static Assets (`wrangler deploy`) | `"assets": { "directory": "./dist", "not_found_handling": "single-page-application" }` — native SPA handling, **no `_redirects` file needed** |
+| `wrangler.jsonc` | Cloudflare Workers Static Assets (`wrangler deploy`) | `"main": "./src/worker.ts", "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true }` — native SPA handling, **no `_redirects` file needed** |
 | `netlify.toml` | Netlify | `[[redirects]] from = "/*" to = "/index.html" status = 200` plus `NODE_VERSION = "22"` |
 | `vercel.json` | Vercel | Rewrite fallback to `/index.html` |
 | `dist/404.html` | GitHub Pages / static hosts with 404-page fallback | Serves SPA HTML for unknown paths (HTTP 404 status, client router renders correct page) |

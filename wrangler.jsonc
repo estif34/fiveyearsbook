@@ -1,13 +1,17 @@
 {
   // Cloudflare Workers Static Assets configuration.
-  // Present in the repo so `wrangler deploy` (Cloudflare Workers Builds) does not
-  // run its interactive Vite auto-setup or rewrite package.json scripts.
+  // Present in the repo so `wrangler deploy` (Cloudflare Workers Builds) uses
+  // deterministic settings rather than interactive Vite plugin auto-setup.
   // SPA routing is handled natively by "not_found_handling": "single-page-application"
   // (native SPA handling — no _redirects catch-all file needed).
+  // run_worker_first lets src/worker.ts attach X-Robots-Tag: noindex to app.* HTML responses.
   "name": "fiveyearsbook",
   "compatibility_date": "2026-12-17",
+  "main": "./src/worker.ts",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
   }
 }
