@@ -91,15 +91,30 @@ const BASE = ${JSON.stringify(base)};
 const SHELL_URL = BASE + 'index.html';
 const PRECACHE_URLS = ${JSON.stringify(precacheUrls)};
 
+/**
+ * Store & serve responses as clean Response objects from decoded bytes.
+ * Why: CDN edge servers (Cloudflare) serve pre-compressed bodies with
+ * Content-Encoding: zstd/br and may redirect /index.html -> /. Storing those raw
+ * responses under SHELL_URL breaks Chromium's navigation respondWith() offline
+ * (net::ERR_FAILED). Re-wrapping with decoded bytes and clean headers fixes it.
+ */
+async function toCleanResponse(response) {
+  const body = await response.arrayBuffer();
+  const headers = new Headers();
+  const contentType = response.headers.get('content-type');
+  if (contentType) headers.set('Content-Type', contentType);
+  headers.set('Cache-Control', 'no-cache');
+  return new Response(body, { status: 200, headers });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    // Fetch fresh bypassing browser HTTP cache so cached shell matches this SW build.
     await Promise.all(PRECACHE_URLS.map(async (url) => {
       try {
         const response = await fetch(new Request(url, { cache: 'reload' }));
-        if (response && (response.ok || response.type === 'opaque')) {
-          await cache.put(url, response);
+        if (response && response.ok) {
+          await cache.put(url, await toCleanResponse(response));
         } else if (url === SHELL_URL) {
           throw new Error('Could not precache index.html (status ' + (response && response.status) + ')');
         }
@@ -138,8 +153,9 @@ self.addEventListener('fetch', (event) => {
         const response = await fetch(request);
         if (response && response.ok) {
           const cache = await caches.open(CACHE_NAME);
-          await cache.put(SHELL_URL, response.clone());
-          return response;
+          const clean = await toCleanResponse(response);
+          await cache.put(SHELL_URL, clean.clone());
+          return clean;
         }
         const cachedShell = await caches.match(SHELL_URL, { ignoreVary: true });
         return cachedShell || response;
