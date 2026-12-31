@@ -444,6 +444,129 @@ async function run() {
     assert(page.url().includes(`date=${todayDateStr}`), 'Answer question jumps directly to today in the Five-Year Log');
     assert(await page.locator('.year-column.is-current-year .editor-prompt-chip').count() === 1, 'Question is attached inside today’s open editor');
 
+    console.log('\n[14] Storage health, PIN lock & Encrypted Vault (isolated context)');
+    const secCtx = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    const sp = await secCtx.newPage();
+    sp.on('pageerror', (e) => errors.push(String(e)));
+
+    // Helper: SPA client-side navigation that does NOT reload the page (keeps unlocked session).
+    const navSpa = async (navKey) => {
+      await sp.click(`.app-sidebar a[data-nav="${navKey}"]`);
+      await sp.waitForSelector('.app-shell');
+    };
+
+    // Create a secret entry
+    await sp.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await sp.waitForSelector('.year-column', { timeout: 20000 });
+    const nudgeGo = sp.locator('.welcome-nudge button:has-text("Start writing")');
+    if (await nudgeGo.count()) await nudgeGo.click();
+    const ta = sp.locator('.year-column.is-current-year textarea').first();
+    await ta.fill('Secret vault phrase: moonlight orchard 987');
+    await sp.click('button:has-text("Save entry")');
+    await sp.waitForFunction(() => document.querySelector('.save-pill')?.textContent?.includes('Saved locally'), null, { timeout: 10000 });
+
+    await navSpa('settings');
+    await sp.waitForSelector('#storage-health-heading');
+    assert(await sp.locator('#storage-health-heading').isVisible(), 'Storage health card is rendered in Settings');
+
+    // PIN lock flow
+    await sp.click('.preset-option:has-text("PIN lock screen")');
+    await sp.fill('input[aria-label="New PIN"]', '4821');
+    await sp.fill('input[aria-label="Confirm PIN"]', '4821');
+    await sp.click('button:has-text("Enable PIN lock")');
+    await sp.waitForSelector('button[aria-label="Lock journal now"]');
+    assert(true, 'Enabling PIN lock shows Lock button in top bar');
+
+    await sp.click('button[aria-label="Lock journal now"]');
+    await sp.waitForSelector('.lock-screen');
+    assert(await sp.locator('.app-shell').count() === 0, 'Locking unmounts the app DOM entirely (no journal text in DOM while locked)');
+    await sp.fill('#lock-credential-input', '9999');
+    await sp.click('.lock-screen button[type="submit"]');
+    await sp.waitForSelector('.lock-error');
+    assert(true, 'Wrong PIN is rejected with error message');
+    await sp.fill('#lock-credential-input', '4821');
+    await sp.click('.lock-screen button[type="submit"]');
+    await sp.waitForSelector('.app-shell');
+    await navSpa('log');
+    await sp.waitForSelector('.year-column');
+    assert((await sp.textContent('.app-content')).includes('moonlight orchard 987'), 'Correct PIN unlocks and entries are intact');
+
+    // Reload while PIN enabled -> re-locks on startup
+    await sp.reload({ waitUntil: 'networkidle' });
+    await sp.waitForSelector('.lock-screen');
+    assert(true, 'Reloading page with PIN lock enabled starts locked');
+
+    // Unlock and turn off PIN lock (via SPA navigation so session stays unlocked)
+    await sp.fill('#lock-credential-input', '4821');
+    await sp.click('.lock-screen button[type="submit"]');
+    await sp.waitForSelector('.app-shell');
+    await navSpa('settings');
+    await sp.click('button:has-text("Turn off PIN lock")');
+    await sp.click('.modal button:has-text("Confirm")');
+    await sp.waitForSelector('input[aria-label="Vault passphrase"]');
+
+    // Encrypted Vault flow
+    await sp.fill('input[aria-label="Vault passphrase"]', 'correct horse vault 99');
+    await sp.fill('input[aria-label="Confirm vault passphrase"]', 'correct horse vault 99');
+    await sp.check('input[aria-label="Acknowledge no recovery"]');
+    await sp.click('button:has-text("Enable encrypted vault")');
+    await sp.waitForSelector('text=/Encrypted vault active/', { timeout: 20000 });
+    assert(true, 'Encrypted vault enables cleanly');
+
+    const readIdbSqliteBytes = async () => sp.evaluate(async () => {
+      const db = await new Promise((res, rej) => { const r = indexedDB.open('fiveyearsbook-storage'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      const bytes = await new Promise((res) => { const req = db.transaction('state', 'readonly').objectStore('state').get('sqlite'); req.onsuccess = () => res(req.result); });
+      db.close();
+      const magic = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4]);
+      const text = new TextDecoder('latin1').decode(bytes);
+      return { magic, header: new TextDecoder('ascii').decode(bytes.slice(0, 15)), hasSecret: text.includes('moonlight orchard 987'), len: bytes.length };
+    });
+
+    const idbVault = await readIdbSqliteBytes();
+    assert(idbVault.magic === 'FYBV1' && !idbVault.hasSecret, 'IndexedDB holds encrypted FYBV1 envelope with NO plaintext entry text');
+
+    // Intentional full reload -> vault locks and asks for passphrase
+    await sp.reload({ waitUntil: 'networkidle' });
+    await sp.waitForSelector('.lock-screen');
+    assert(!(await sp.textContent('body')).includes('moonlight orchard 987'), 'Reload of vault locks immediately and leaks no entry text');
+    await sp.fill('#lock-credential-input', 'wrong pass 123');
+    await sp.click('.lock-screen button[type="submit"]');
+    await sp.waitForSelector('.lock-error');
+    assert(true, 'Wrong vault passphrase rejected via GCM auth tag');
+    await sp.fill('#lock-credential-input', 'correct horse vault 99');
+    await sp.click('.lock-screen button[type="submit"]');
+    await sp.waitForSelector('.app-shell');
+    assert(true, 'Correct vault passphrase unlocks after reload');
+
+    // Change passphrase via SPA navigation to Settings (no reload)
+    await navSpa('settings');
+    await sp.fill('input[aria-label="New vault passphrase"]', 'new vault pass 456');
+    await sp.fill('input[aria-label="Confirm new vault passphrase"]', 'new vault pass 456');
+    await sp.click('button:has-text("Change passphrase")');
+    await sp.waitForFunction(() => document.querySelector('.toast')?.textContent?.includes('Passphrase updated'), null, { timeout: 20000 });
+
+    // Intentional full reload -> old passphrase fails, new works
+    await sp.reload({ waitUntil: 'networkidle' });
+    await sp.waitForSelector('.lock-screen');
+    await sp.fill('#lock-credential-input', 'correct horse vault 99');
+    await sp.click('.lock-screen button[type="submit"]');
+    await sp.waitForSelector('.lock-error');
+    assert(true, 'Old passphrase no longer decrypts after passphrase change');
+    await sp.fill('#lock-credential-input', 'new vault pass 456');
+    await sp.click('.lock-screen button[type="submit"]');
+    await sp.waitForSelector('.app-shell');
+    assert(true, 'New passphrase unlocks re-encrypted database');
+
+    // Disable encryption via SPA navigation -> plain SQLite in IndexedDB again
+    await navSpa('settings');
+    await sp.click('button:has-text("Turn off encryption")');
+    await sp.click('.modal button:has-text("Confirm")');
+    await sp.waitForFunction(() => document.querySelector('.toast')?.textContent?.includes('Encryption turned off'), null, { timeout: 10000 });
+    const idbPlain = await readIdbSqliteBytes();
+    assert(idbPlain.header === 'SQLite format 3' && idbPlain.hasSecret, 'Disabling encryption writes plain SQLite back to IndexedDB with data intact');
+    assert(await sp.locator('button[aria-label="Lock journal now"]').count() === 0, 'Lock button removed once protection is turned off');
+    await secCtx.close();
+
     assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
     console.log('\n✔ All E2E browser tests passed.');
   } catch (err) {

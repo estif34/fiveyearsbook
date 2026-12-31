@@ -24,6 +24,7 @@ import { useJournal } from '../../context/JournalContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/Modal';
+import { StorageHealthCard, VaultSettingsCard } from '../../components/VaultSettings';
 import { computeSpan } from '../../lib/date';
 import { downloadBlob, formatFileTimestamp, peekBackupEncryption } from '../../lib/backup';
 import type { AppearanceSettings, EntryFontSize, ThemeMode } from '../../lib/types';
@@ -483,6 +484,9 @@ export function SettingsPage() {
             </div>
           </div>
         </section>
+
+        <VaultSettingsCard />
+        <StorageHealthCard />
 
         {/* EXPORT & IMPORT */}
         <section className="settings-card" id="backups" aria-labelledby="backups-heading">

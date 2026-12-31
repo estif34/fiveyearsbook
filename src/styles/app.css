@@ -1860,3 +1860,83 @@ button.heatmap-cell:hover {
   overflow-y: auto;
   padding: 16px 20px 16px;
 }
+
+/* Lock screen */
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.lock-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 30px 28px 26px;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+.lock-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+.lock-icon-ring {
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 12px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.lock-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+}
+.lock-sub {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0 0 22px;
+  line-height: 1.5;
+}
+.lock-card form {
+  text-align: left;
+}
+.lock-error {
+  color: var(--danger);
+  font-size: 12.5px;
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+.lock-note {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.55;
+  margin: 20px 0 0;
+  text-align: left;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+@media (max-width: 420px) {
+  .topbar-right .save-pill {
+    display: none;
+  }
+  .topbar-right {
+    gap: 4px;
+  }
+  .topbar-right .icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+}

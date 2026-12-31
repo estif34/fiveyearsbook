@@ -56,6 +56,22 @@ export interface AppearanceSettings {
   fontSize: EntryFontSize;
 }
 
+export type ProtectionMode = 'off' | 'pin' | 'vault';
+
+export interface VaultConfig {
+  mode: ProtectionMode;
+  /** Auto-lock inactivity timeout in minutes (0 = manual lock only). */
+  autoLockMinutes: number;
+  updatedAt: string;
+  /** Encrypted vault mode: PBKDF2 salt + iterations (key is derived from user passphrase). */
+  saltB64?: string;
+  iterations?: number;
+  /** PIN lock mode: PBKDF2 hash + salt of PIN (never plaintext PIN, and data itself is not encrypted). */
+  pinSaltB64?: string;
+  pinHashB64?: string;
+  pinIterations?: number;
+}
+
 export interface DailyPrompt {
   id: string;
   text: string;

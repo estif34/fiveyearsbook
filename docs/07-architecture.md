@@ -55,7 +55,7 @@ IndexedDB: fiveyearsbook-storage
 3. `persistNow()` runs through a **serialized promise chain (`persistChainRef`)**:
    - Pending timer is cleared.
    - Each queued step reads `db.exportBytes()` **at the time it executes** (so it always exports the latest database state, never a stale captured snapshot).
-   - Bytes are written to IndexedDB store `state` under key `'sqlite'`, then `saveState` becomes `'saved'` and `lastSavedAt` updates.
+   - Bytes pass through `encodeForStorage()`: in normal mode they are plain SQLite bytes; in Encrypted Vault mode they are encrypted with AES-256-GCM into an `FYBV1` envelope using the unlocked session `CryptoKey` (refusing to write plaintext while locked). Bytes are written to IndexedDB store `state` under key `'sqlite'`, then `saveState` becomes `'saved'` and `lastSavedAt` updates.
    - Top bar displays **Saved locally** only when `saveState === 'saved'` — i.e., after the IndexedDB write completed.
 4. **Lifecycle flushes:** `visibilitychange` (document hidden) and `pagehide` call `persistNow(false)` to flush pending debounced saves immediately when switching away or closing.
 5. **Unsaved typing protection:** `EntryEditor` separately saves in-progress text/mood/tags/prompt to `localStorage` keys `fyb.draft.*` on keystrokes (cleared on save/cancel), so closing a tab before clicking Save still recovers drafts.

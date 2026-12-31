@@ -176,6 +176,13 @@ Returns counts `{ added, updated, skipped, settingsUpdated }`.
 - Deletes all current entries and inserts incoming entries inside a single transaction, and restores settings from the file.
 - Recoverable afterwards from the **pre-import snapshot** saved in Settings → Local snapshots.
 
+## Relationship to Encrypted Vault
+
+The Encrypted Vault encrypts how your live database is stored **at rest inside IndexedDB on this browser**. It is independent of `.zip` export encryption:
+
+- Exporting a `.zip` while the vault is unlocked reads the in-memory SQLite database — **`.zip` backups are only encrypted if you enter a backup password in the Export card**. Enter a backup password on `.zip` downloads if you want the exported files encrypted too.
+- Enabling or changing the vault passphrase never modifies your previously exported `.zip` files.
+
 ## Other export formats
 
 ### JSON (`fiveyearsbook-YYYY-MM-DD-HHmm.json`)
@@ -199,7 +206,7 @@ One file per year that has entries (`<year>/fiveyearsbook-<year>.md`), chronolog
 
 ## Local snapshots
 
-Snapshots live in IndexedDB (`fiveyearsbook-storage`, object store `snapshots`, key path `id`, index on `createdAt`):
+Snapshots live in IndexedDB (`fiveyearsbook-storage`, object store `snapshots`, key path `id`, index on `createdAt`). When the **Encrypted Vault** is enabled, snapshot `bytes` are stored as encrypted `FYBV1` envelopes using the vault key and are re-encrypted on passphrase change:
 
 - Keep up to **20** (`MAX_SNAPSHOTS`); oldest are pruned automatically.
 - Created automatically **before** merge imports, replace imports, snapshot restores (snapshots your pre-restore state first, making restore reversible), loading sample data, removing sample data, and erasing all entries.

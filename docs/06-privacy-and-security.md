@@ -1,96 +1,54 @@
-# Privacy & security
+# Introduction
 
-## Portability vs confidentiality
+**Fiveyearsbook** is a local-first, open-source five-year journal diary.
 
-A SQLite `.zip` backup gives you **portability and integrity** — a self-contained, standard database file you own and can verify with `PRAGMA integrity_check` and SHA-256 checksums. It does **not** by itself make backups confidential: an unencrypted `.sqlite` file can be read by anyone who opens it.
+A five-year journal gives each calendar date — for example **June 14** or **December 31** — space for five years of entries. Each time that date comes around, you write a new entry alongside what you wrote in previous years. Fiveyearsbook keeps that format and adds what paper journals cannot do: instant search, recurring questions, custom start years, future notes, analytics, backups, and printing.
 
-Confidentiality comes from two separate mechanisms in Fiveyearsbook:
+Source code is available under the MIT license at [github.com/estif34/fiveyearsbook](https://github.com/estif34/fiveyearsbook).
 
-1. **Local-first storage** — entries stay in your browser on your device and are never uploaded to a server.
-2. **Optional password encryption** — exported `.zip` backups can be encrypted with AES-256-GCM so the file is unreadable without your password.
+## Two ways to read these docs
 
-## Local-first threat model
+- **To understand or use the app** — read [Getting started](./02-getting-started.md), [The Five-Year Log](./03-five-year-log.md), [Insights & statistics](./04-insights-and-statistics.md), [Backups & data](./05-backups-and-data.md), and [Privacy & security](./06-privacy-and-security.md).
+- **To understand the code or contribute** — start with [Architecture](./07-architecture.md), then [Source code & contributing](./08-source-code-guide.md) (and `CONTRIBUTING.md` at the repository root). [Deployment](./09-deployment.md) covers hosting on your own domain.
 
-**Protected by architecture:**
-- No Fiveyearsbook server, cloud database, account system, or analytics collects entries. There is no network endpoint that receives your journal text.
-- Application code, Markdown rendering, and SQLite execution all run locally in the browser tab.
+## Core features
 
-**Not protected against:**
-- Someone with access to your unlocked computer or OS user profile — anyone who can open your browser profile can read IndexedDB or localStorage data.
-- Browser extensions with broad page permissions on this origin. Keep extensions minimal for sensitive use.
-- Clearing browser site data, resetting the browser, or losing the device without exported backups (data-loss risk rather than confidentiality risk).
-
-**Browser and environment requirements:**
-- Use a **normal (non-private/incognito) browser window** — private windows delete IndexedDB on close.
-- Serve over **HTTPS** (or `localhost`) in production — required by browsers for Web Crypto (`crypto.subtle`), service workers, and offline PWA features.
-
-## Backup encryption
-
-Implemented in `src/lib/crypto.ts` using Web Crypto (`crypto.subtle`), entirely in the browser.
-
-| Parameter | Value |
+| Feature | How it works |
 | --- | --- |
-| Key derivation | **PBKDF2-HMAC-SHA-256** |
-| Iterations | **310,000** |
-| Salt | **16 bytes (128 bits)** from `crypto.getRandomValues` — fresh on every export |
-| Cipher | **AES-256-GCM** (256-bit key, 128-bit authentication tag) |
-| IV / nonce | **12 bytes (96 bits)** from `crypto.getRandomValues` — fresh on every export |
-| Password minimum | 4 characters enforced by the UI (8+ recommended; 12+ passphrase recommended for real confidentiality) |
+| **Five-Year Log** | Main screen of the app. Shows one month and day across five consecutive years, with Stack (one card per year) or Columns layout. |
+| **Configurable start year** | Past five years ending this year, five complete past years, starting this year, next five years, or any custom start year. Windows can also be shifted temporarily by ±5 years. |
+| **Past & future writing** | Write in blank past dates, browse *On This Day* across all years in your archive, or leave future notes (time capsules) for specific dates. |
+| **Recurring daily questions** | 366 prompts keyed by `MM-DD` (including Feb 29), so the same question returns on the same date every year. Custom rotating questions or free writing also supported. |
+| **Fuzzy search** | Searches entries, prompts, and tags with typo tolerance, prefix matching, and exact-phrase ranking. Highlights matched words in the entry. |
+| **Reflection analytics** | Current and longest streaks, year progress percentage, ISO-8601 or simple week numbers (`W1`–`W53`), five-year span progress, word counts, mood distribution, and weekday rhythm. |
+| **Heatmap & calendar** | GitHub-style activity heatmap (calendar year, past 6 months, past 12 months; by entries or words) plus a month calendar with previews. |
+| **Lock & encryption at rest** | Optional **Encrypted Vault** encrypts the SQLite database with AES-256-GCM before writing to IndexedDB and locks on startup/manual/auto-lock. Also includes a lightweight **PIN lock** screen mode and a **Storage health** card for browser eviction protection. |
+| **Backups** | Primary format is a `.zip` containing a real SQLite database (similar to Actual Budget) with optional AES-256-GCM password encryption. Also exports JSON and Markdown. Merge or replace on import; 20 rolling local snapshots. |
+| **Offline & installable (PWA)** | Web app manifest, app icons, and a service worker that precaches the app shell and SQLite engine so the app runs offline after first load. Installable on desktop and mobile. |
+| **Print / PDF** | Formats a year, five-year span, or all entries into book-style pages for browser printing or saving as PDF. |
+| **Themes & accessibility** | Six accent themes (Teal, Indigo, Forest, Plum, Burgundy, Ink) with light and dark modes, adjustable entry text size, keyboard shortcuts, and a guided tour. |
 
-### Integrity and tamper detection
+## Where the app lives
 
-1. **GCM authentication tag:** decrypting with a wrong password or modified ciphertext fails cryptographic authentication before returning any plaintext.
-2. **SHA-256 checksum:** after decryption, the plaintext SQLite file is hashed and compared with `manifest.files.checksumSha256`. Mismatch aborts import with a checksum error.
-3. **Isolated open:** decrypted bytes are opened in an isolated temporary SQLite database and checked with `PRAGMA integrity_check` and `meta.app` identity before anything is imported.
+One codebase and one production build serve different hostnames automatically:
 
-**What is visible in an encrypted zip:** `manifest.json` and `README.txt` sit outside encryption. `manifest.json` exposes format metadata and `entryCount`/`dateRange` summary fields, and file size is visible — but no entry text or SQLite pages. `README.txt` is fixed generic text.
-
-> [!CAUTION]
-> **Passwords cannot be recovered.** There are no accounts and no recovery key escrow. If you lose the password to an encrypted backup, that backup cannot be decrypted by anyone. Store the password in a password manager.
-
-## Client-side rendering safety
-
-Journal text is untrusted input (and imports can come from files shared by others). Fiveyearsbook avoids XSS by design:
-
-- **Zero `dangerouslySetInnerHTML`** anywhere in the app. Entry content, prompts, and search highlights render as React text nodes (highlighting wraps matched text in `<mark>` elements via `String.split` on escaped regex patterns, never HTML strings).
-- **DOCS Markdown** renders via `react-markdown` + `remark-gfm` without `rehype-raw`, so raw HTML embedded in Markdown is not executed. External documentation links use `target="_blank" rel="noreferrer"`.
-
-## Service worker & caching safety
-
-The offline service worker (`sw.js` generated by `vite.pwa.ts`) is **local-only**:
-
-- Caches static app assets (`index.html`, JS/CSS bundles, `sql-wasm.wasm`, icons) and Google Fonts.
-- Never transmits application data anywhere, and never intercepts or uploads non-GET requests.
-- Only registers in production builds over HTTPS / localhost, and is scoped to `BASE_URL` (`/` on custom domains, `/fiveyearsbook/` on GitHub Pages).
-- Cache names are versioned per build; old shell caches are deleted on `activate`. New builds never force-reload an open editing session.
-
-## Data durability safeguards
-
-| Mechanism | Where | What it protects against |
-| --- | --- | --- |
-| Serialized persistence queue | `JournalContext.tsx` | Concurrent writes racing out of order during rapid typing |
-| Flush on `visibilitychange` (`hidden`) and `pagehide` | `JournalContext.tsx` | Losing last edits when closing/switching tabs |
-| Editor `localStorage` drafts (`fyb.draft.*`) | `EntryEditor.tsx` | Losing unsaved new text when accidentally closing a tab |
-| Cross-tab `BroadcastChannel` (`fiveyearsbook-sync-v1`) | `JournalContext.tsx` | One tab overwriting another tab's newer save |
-| Rolling IndexedDB snapshots (20 max) | `storage.ts` | Bad merges, replace imports, accidental erases |
-| **Exported `.zip` backups** | **External storage you choose** | **Device loss, storage wipe, browser data clearing** |
-
-## localStorage keys on this origin
-
-For reference when auditing or debugging a browser profile:
-
-| Key | Purpose |
+| URL | Content |
 | --- | --- |
-| `fyb.appearance.v3` | Theme mode (`light`/`dark`/`system`), accent (`teal` default), entry font size |
-| `fyb.logLayout.v1` | Five-Year Log layout (`stack` default or `columns`) |
-| `fyb.draft.*` | Unsaved editor text, mood, tags, prompt draft |
-| `fyb.onboarding.v1` | Marks the first-visit welcome card as seen/done |
-| `fyb.lastBackupAt` | Epoch ms of last exported `.zip` backup |
+| `https://fiveyearsbook.com/` | Landing page. Clicking **Open app** goes to `https://app.fiveyearsbook.com/`. |
+| `https://fiveyearsbook.com/docs` | This documentation site. |
+| `https://app.fiveyearsbook.com/` | Main application (Five-Year Log) at `/`. Subroutes: `/calendar`, `/insights`, `/search`, `/memories`, `/settings`, `/print`. |
+| `https://fiveyearsbook.com/app` | Application also works under `/app` on the root domain. |
+| `http://localhost:5173/` and `/app` | Local development landing page and app. |
+| GitHub Pages (`.../fiveyearsbook/`) | Served under a subpath via `VITE_BASE`; landing at root of that subpath, app at `/app`, DOCS at `/docs`. |
 
-## Recommended backup practice (3-2-1)
+## Local-first model
 
-1. **Three copies:** live journal on your device plus two exported `.zip` backups.
-2. **Two storage types:** for example your computer plus an external USB drive or a cloud storage account.
-3. **One off-site:** a copy outside your home/office (or a trusted cloud provider). **Use a password on those backups.**
+Fiveyearsbook has **no backend server and no accounts**:
 
-Keep older monthly backups rather than overwriting a single file each time.
+1. Your journal is a real **SQLite 3 database** running in WebAssembly (`sql.js`) in your browser tab.
+2. The serialized SQLite file is saved to **IndexedDB** on your device, alongside rolling snapshots.
+3. Journal entries and journal settings are never uploaded anywhere.
+4. Moving between browsers or devices is done explicitly with backup export and import.
+
+> [!IMPORTANT]
+> Because there is no server-side copy, **backups are your responsibility**. Export `.zip` files regularly and keep copies on other storage. If browser site data is cleared without a backup, Fiveyearsbook cannot recover it.

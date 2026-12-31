@@ -22,6 +22,7 @@ Source code is available under the MIT license at [github.com/estif34/fiveyearsb
 | **Fuzzy search** | Searches entries, prompts, and tags with typo tolerance, prefix matching, and exact-phrase ranking. Highlights matched words in the entry. |
 | **Reflection analytics** | Current and longest streaks, year progress percentage, ISO-8601 or simple week numbers (`W1`–`W53`), five-year span progress, word counts, mood distribution, and weekday rhythm. |
 | **Heatmap & calendar** | GitHub-style activity heatmap (calendar year, past 6 months, past 12 months; by entries or words) plus a month calendar with previews. |
+| **Lock & encryption at rest** | Optional **Encrypted Vault** encrypts the SQLite database with AES-256-GCM before writing to IndexedDB and locks on startup/manual/auto-lock. Also includes a lightweight **PIN lock** screen mode and a **Storage health** card for browser eviction protection. |
 | **Backups** | Primary format is a `.zip` containing a real SQLite database (similar to Actual Budget) with optional AES-256-GCM password encryption. Also exports JSON and Markdown. Merge or replace on import; 20 rolling local snapshots. |
 | **Offline & installable (PWA)** | Web app manifest, app icons, and a service worker that precaches the app shell and SQLite engine so the app runs offline after first load. Installable on desktop and mobile. |
 | **Print / PDF** | Formats a year, five-year span, or all entries into book-style pages for browser printing or saving as PDF. |

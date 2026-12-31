@@ -8,6 +8,7 @@ import {
   Flame,
   Hourglass,
   Keyboard,
+  Lock,
   Search,
   SlidersHorizontal,
   TrendingUp,
@@ -46,7 +47,7 @@ export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { ready, initError, entries, settings, saveState, exportZip } = useJournal();
+  const { ready, initError, entries, settings, saveState, exportZip, vaultConfig, lockNow } = useJournal();
   const { toast } = useToast();
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false);
   const [tourOpen, setTourOpen] = React.useState(false);
@@ -262,6 +263,11 @@ export function AppLayout() {
               <span>Backup .zip</span>
               {reminder.due && <span className="backup-due-dot" aria-label="Backup recommended" />}
             </button>
+            {vaultConfig.mode !== 'off' && (
+              <button type="button" className="icon-btn" onClick={() => void lockNow()} title="Lock journal now" aria-label="Lock journal now">
+                <Lock size={17} />
+              </button>
+            )}
             <button type="button" className="icon-btn" onClick={() => setShortcutsOpen(true)} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
               <Keyboard size={18} />
             </button>

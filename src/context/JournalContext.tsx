@@ -5,8 +5,9 @@ import type {
   JournalEntry,
   JournalSettings,
   SnapshotMeta,
+  VaultConfig,
 } from '../lib/types';
-import { JournalDatabase, type EntryInput, type MergeSummary } from '../lib/db';
+import { DEFAULT_JOURNAL_SETTINGS, JournalDatabase, createId, type EntryInput, type MergeSummary } from '../lib/db';
 import { buildSampleEntries, isSampleEntry } from '../lib/sampleData';
 import {
   clearAllLocalData,
@@ -14,7 +15,6 @@ import {
   getSnapshot,
   listSnapshots,
   loadDatabaseBytes,
-  MAX_SNAPSHOTS,
   saveDatabaseBytes,
   saveSnapshot,
 } from '../lib/storage';
@@ -26,7 +26,24 @@ import {
   previewBackupArchive,
   readBackupArchive,
 } from '../lib/backup';
-import { createId } from '../lib/db';
+import { fromBase64, toBase64 } from '../lib/crypto';
+import {
+  PIN_ITERATIONS,
+  SALT_LEN,
+  VAULT_ITERATIONS,
+  VAULT_MAGIC_LEN,
+  decryptBlobWithKey,
+  deriveVaultKey,
+  encryptBlobWithKey,
+  generateSalt,
+  hashPin,
+  isVaultBlob,
+  readVaultConfig,
+  verifyPin,
+  writeVaultConfig,
+} from '../lib/vault';
+import { requestPersistentStorage } from '../lib/storageHealth';
+import { LockScreen } from '../components/LockScreen';
 
 interface ImportSummary {
   mode: ImportMode;
@@ -36,6 +53,16 @@ interface ImportSummary {
 
 interface JournalContextValue {
   ready: boolean;
+  locked: boolean;
+  vaultConfig: VaultConfig;
+  unlock: (credential: string) => Promise<boolean>;
+  lockNow: () => Promise<void>;
+  enablePin: (pin: string, autoLockMinutes: number) => Promise<void>;
+  enableVault: (passphrase: string, autoLockMinutes: number) => Promise<void>;
+  changePin: (currentPin: string, newPin: string) => Promise<void>;
+  changeVaultPassphrase: (newPassphrase: string) => Promise<void>;
+  updateAutoLock: (minutes: number) => void;
+  disableProtection: () => Promise<void>;
   initError: string | null;
   entries: JournalEntry[];
   entriesByDate: Map<string, JournalEntry[]>;
@@ -87,27 +114,33 @@ function toProjection(entries: JournalEntry[]) {
 }
 
 export function JournalProvider({ children }: { children: React.ReactNode }) {
+  const initialConfig = useMemo(() => readVaultConfig(), []);
+
   const dbRef = useRef<JournalDatabase | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  const vaultConfigRef = useRef<VaultConfig>(initialConfig);
+  const vaultKeyRef = useRef<CryptoKey | null>(null);
+  const vaultSaltRef = useRef<Uint8Array | null>(null);
+  const lockedRef = useRef<boolean>(initialConfig.mode !== 'off');
+  const lastActivityRef = useRef<number>(Date.now());
+
+  const [vaultConfig, setVaultConfig] = useState<VaultConfig>(initialConfig);
+  const [locked, setLocked] = useState<boolean>(initialConfig.mode !== 'off');
   const [ready, setReady] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
-  const [settings, setSettings] = useState<JournalSettings>({
-    spanPreset: 'past-ending-this',
-    customStartYear: new Date().getFullYear() - 4,
-    entryStyle: 'spacious',
-    promptMode: 'classic',
-    customPrompts: [],
-    weekConvention: 'iso',
-    weekStart: 'monday',
-    journalTitle: 'My Five-Year Journal',
-    heatmapMetric: 'activity',
-  });
+  const [settings, setSettings] = useState<JournalSettings>(DEFAULT_JOURNAL_SETTINGS);
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'pending'>('saved');
   const [snapshots, setSnapshots] = useState<SnapshotMeta[]>([]);
+
+  const syncVaultConfig = useCallback((cfg: VaultConfig) => {
+    vaultConfigRef.current = cfg;
+    setVaultConfig(cfg);
+  }, []);
 
   const syncProjectionFromDb = useCallback(() => {
     const db = dbRef.current;
@@ -117,31 +150,49 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     setSettings(db.getSettings());
   }, []);
 
-  // Serialized persistence queue: writes never run concurrently or out of order.
-  // Each queued step reads the LATEST SQLite bytes when its turn runs.
-  const persistNow = useCallback((broadcast = true): Promise<void> => {
-    if (saveTimerRef.current != null) {
-      window.clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = null;
-    }
-    const run = async () => {
-      const db = dbRef.current;
-      if (!db) return;
-      setSaveState('saving');
-      const bytes = db.exportBytes();
-      await saveDatabaseBytes(bytes);
-      setLastSavedAt(new Date().toISOString());
-      setSaveState('saved');
-      if (broadcast && channelRef.current) {
-        channelRef.current.postMessage({ type: 'saved', senderId: TAB_ID, at: Date.now() });
+  // Serialize payload (encrypted envelope in vault mode, plain SQLite otherwise).
+  const encodeForStorage = useCallback(async (plainBytes: Uint8Array): Promise<Uint8Array> => {
+    if (vaultConfigRef.current.mode === 'vault') {
+      const key = vaultKeyRef.current;
+      const salt = vaultSaltRef.current;
+      if (!key || !salt) {
+        throw new Error('Vault is locked — refusing to write unencrypted data.');
       }
-    };
-    const next = persistChainRef.current.then(run, run);
-    persistChainRef.current = next.catch(() => {});
-    return next;
+      return encryptBlobWithKey(plainBytes, key, salt);
+    }
+    return plainBytes;
   }, []);
 
+  // Serialized persistence queue — never concurrent or out-of-order, never writes while locked.
+  const persistNow = useCallback(
+    (broadcast = true): Promise<void> => {
+      if (saveTimerRef.current != null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const run = async () => {
+        if (lockedRef.current) return;
+        const db = dbRef.current;
+        if (!db) return;
+        setSaveState('saving');
+        const plain = db.exportBytes();
+        const payload = await encodeForStorage(plain);
+        await saveDatabaseBytes(payload);
+        setLastSavedAt(new Date().toISOString());
+        setSaveState('saved');
+        if (broadcast && channelRef.current) {
+          channelRef.current.postMessage({ type: 'saved', senderId: TAB_ID, at: Date.now() });
+        }
+      };
+      const next = persistChainRef.current.then(run, run);
+      persistChainRef.current = next.catch(() => {});
+      return next;
+    },
+    [encodeForStorage],
+  );
+
   const schedulePersist = useCallback(() => {
+    if (lockedRef.current) return;
     setSaveState('pending');
     if (saveTimerRef.current != null) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
@@ -150,24 +201,52 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     }, 150);
   }, [persistNow]);
 
-  // Initial load
+  const attachDatabase = useCallback(
+    async (db: JournalDatabase) => {
+      const old = dbRef.current;
+      dbRef.current = db;
+      syncProjectionFromDb();
+      if (old && old !== db) old.close();
+      setSnapshots(await listSnapshots());
+      lockedRef.current = false;
+      setLocked(false);
+      setReady(true);
+      setInitError(null);
+      lastActivityRef.current = Date.now();
+    },
+    [syncProjectionFromDb],
+  );
+
+  // Initial load: open plain DB when protection off; otherwise wait at LockScreen for unlock.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        const cfg = readVaultConfig();
+        syncVaultConfig(cfg);
+        // Best-effort request for durable storage so browsers don't evict IndexedDB.
+        void requestPersistentStorage().catch(() => {});
+
+        if (cfg.mode !== 'off') {
+          lockedRef.current = true;
+          setLocked(true);
+          setReady(false);
+          return;
+        }
+
         const saved = await loadDatabaseBytes();
+        if (saved && isVaultBlob(saved)) {
+          throw new Error('Encrypted vault data found without vault configuration. Restore from a .zip backup.');
+        }
         const db = saved ? await JournalDatabase.fromBytes(saved) : await JournalDatabase.createEmpty();
         if (cancelled) {
           db.close();
           return;
         }
-        dbRef.current = db;
-        syncProjectionFromDb();
-        setReady(true);
+        await attachDatabase(db);
         if (!saved) {
           await persistNow(false);
         }
-        setSnapshots(await listSnapshots());
       } catch (err) {
         console.error(err);
         if (!cancelled) setInitError(err instanceof Error ? err.message : 'Could not initialize the local database.');
@@ -177,122 +256,376 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [syncProjectionFromDb, persistNow]);
+  }, [attachDatabase, persistNow, syncVaultConfig]);
 
-  // Multi-tab sync + lifecycle flush
+  // Multi-tab BroadcastChannel: lives for entire provider lifetime (including while locked).
+  const lockLocal = useCallback(
+    async (broadcast: boolean) => {
+      if (vaultConfigRef.current.mode === 'off' || lockedRef.current) return;
+      // Flush latest data before tearing down handles/keys.
+      try {
+        await persistNow(true);
+      } catch (err) {
+        console.error('Flush before lock failed', err);
+      }
+      if (saveTimerRef.current != null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      const db = dbRef.current;
+      dbRef.current = null;
+      if (db) db.close();
+      // Drop session key reference and plaintext projection.
+      vaultKeyRef.current = null;
+      vaultSaltRef.current = null;
+      setEntries([]);
+      setReady(false);
+      lockedRef.current = true;
+      setLocked(true);
+      setSaveState('saved');
+      if (broadcast && channelRef.current) {
+        channelRef.current.postMessage({ type: 'vault-lock', senderId: TAB_ID, at: Date.now() });
+      }
+    },
+    [persistNow],
+  );
+
+  const lockNow = useCallback(() => lockLocal(true), [lockLocal]);
+
   useEffect(() => {
-    if (!ready || typeof BroadcastChannel === 'undefined') return;
+    if (typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel(CHANNEL_NAME);
     channelRef.current = channel;
     channel.onmessage = async (ev) => {
       const msg = ev.data;
-      if (!msg || msg.type !== 'saved' || msg.senderId === TAB_ID) return;
-      // Another tab saved: reload the SQLite file from IndexedDB into this tab.
+      if (!msg || msg.senderId === TAB_ID) return;
+
+      if (msg.type === 'vault-lock') {
+        await lockLocal(false);
+        return;
+      }
+      if (msg.type !== 'saved' || lockedRef.current || !dbRef.current) return;
+
       try {
         const saved = await loadDatabaseBytes();
         if (!saved) return;
-        const fresh = await JournalDatabase.fromBytes(saved);
+        const cfg = readVaultConfig();
+        syncVaultConfig(cfg);
+
+        let plain: Uint8Array = saved;
+        if (isVaultBlob(saved)) {
+          if (cfg.mode !== 'vault' || !vaultKeyRef.current) {
+            // Another tab enabled vault or changed passphrase: lock so user re-authenticates cleanly.
+            await lockLocal(false);
+            return;
+          }
+          plain = await decryptBlobWithKey(saved, vaultKeyRef.current);
+        }
+        const fresh = await JournalDatabase.fromBytes(plain);
         const old = dbRef.current;
         dbRef.current = fresh;
         syncProjectionFromDb();
         if (old) old.close();
+        setSnapshots(await listSnapshots());
       } catch (err) {
-        console.warn('Cross-tab reload failed', err);
+        console.warn('Cross-tab reload skipped', err);
       }
     };
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') {
-        void persistNow(false).catch(() => {});
-      }
-    };
-    const onPageHide = () => {
-      // Best-effort synchronous write is queued; IndexedDB transaction starts immediately.
-      void persistNow(false).catch(() => {});
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', onPageHide);
 
     return () => {
       channel.close();
       channelRef.current = null;
+    };
+  }, [lockLocal, syncProjectionFromDb, syncVaultConfig]);
+
+  // Lifecycle flush when switching away/closing tab (persistNow no-ops when locked).
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') void persistNow(false).catch(() => {});
+    };
+    const onPageHide = () => void persistNow(false).catch(() => {});
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
     };
-  }, [ready, persistNow, syncProjectionFromDb]);
+  }, [persistNow]);
 
-  const projection = useMemo(() => toProjection(entries), [entries]);
-  const byDate = projection.byDate;
-  const byYear = projection.byYear;
+  // Auto-lock on inactivity when protection enabled.
+  useEffect(() => {
+    if (!ready || locked || vaultConfig.mode === 'off' || vaultConfig.autoLockMinutes <= 0) return;
+    lastActivityRef.current = Date.now();
+    const bump = () => {
+      const now = Date.now();
+      if (now - lastActivityRef.current > 400) lastActivityRef.current = now;
+    };
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'];
+    for (const ev of events) window.addEventListener(ev, bump, { passive: true });
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActivityRef.current >= vaultConfig.autoLockMinutes * 60_000) {
+        void lockLocal(true);
+      }
+    }, 4000);
+    return () => {
+      for (const ev of events) window.removeEventListener(ev, bump);
+      window.clearInterval(timer);
+    };
+  }, [ready, locked, vaultConfig.mode, vaultConfig.autoLockMinutes, lockLocal]);
 
-  const getEntriesForDateStable = useCallback((date: string) => byDate.get(date) || [], [byDate]);
+  const unlock = useCallback(
+    async (credential: string): Promise<boolean> => {
+      const cfg = vaultConfigRef.current;
+      if (cfg.mode === 'off') return true;
 
-  const saveEntry = useCallback(
-    (input: EntryInput) => {
+      if (cfg.mode === 'pin') {
+        if (!cfg.pinSaltB64 || !cfg.pinHashB64) return false;
+        const ok = await verifyPin(credential, cfg.pinSaltB64, cfg.pinHashB64, cfg.pinIterations || PIN_ITERATIONS);
+        if (!ok) return false;
+        const saved = await loadDatabaseBytes();
+        const db = saved ? await JournalDatabase.fromBytes(saved) : await JournalDatabase.createEmpty();
+        await attachDatabase(db);
+        return true;
+      }
+
+      // Vault mode: derive key, decrypt envelope (GCM tag verifies passphrase), open SQLite.
+      // Salt comes from the envelope itself when present (self-describing, crash-safe format).
+      const saved = await loadDatabaseBytes();
+      let plain: Uint8Array | null = null;
+      let keySalt: Uint8Array;
+
+      if (saved && isVaultBlob(saved)) {
+        keySalt = saved.slice(VAULT_MAGIC_LEN, VAULT_MAGIC_LEN + SALT_LEN);
+        const iterations = cfg.iterations || VAULT_ITERATIONS;
+        const key = await deriveVaultKey(credential, keySalt, iterations);
+        try {
+          plain = await decryptBlobWithKey(saved, key);
+        } catch {
+          return false; // wrong passphrase or tampered ciphertext
+        }
+        vaultKeyRef.current = key;
+        vaultSaltRef.current = keySalt;
+      } else {
+        // Transition state (e.g. interrupted enable/change): plain SQLite bytes — encrypt immediately after opening.
+        keySalt = cfg.saltB64 ? fromBase64(cfg.saltB64) : generateSalt();
+        const iterations = cfg.iterations || VAULT_ITERATIONS;
+        const key = await deriveVaultKey(credential, keySalt, iterations);
+        plain = saved && saved.byteLength >= 100 ? saved : null;
+        vaultKeyRef.current = key;
+        vaultSaltRef.current = keySalt;
+      }
+
+      const db = plain ? await JournalDatabase.fromBytes(plain) : await JournalDatabase.createEmpty();
+      await attachDatabase(db);
+      await persistNow(true); // persist encrypted envelope immediately
+      return true;
+    },
+    [attachDatabase, persistNow],
+  );
+
+  const rekeySnapshots = useCallback(
+    async (oldKey: CryptoKey | null, newKey: CryptoKey | null, newSalt: Uint8Array | null) => {
+      const metas = await listSnapshots();
+      for (const meta of metas) {
+        const snap = await getSnapshot(meta.id);
+        if (!snap) continue;
+        let plain: Uint8Array;
+        if (isVaultBlob(snap.bytes)) {
+          if (!oldKey) throw new Error('Old vault key unavailable to read snapshot.');
+          plain = await decryptBlobWithKey(snap.bytes, oldKey);
+        } else {
+          plain = snap.bytes;
+        }
+        const out = newKey && newSalt ? await encryptBlobWithKey(plain, newKey, newSalt) : plain;
+        await saveSnapshot({ ...snap, bytes: out, sizeBytes: out.byteLength });
+      }
+      setSnapshots(await listSnapshots());
+    },
+    [],
+  );
+
+  const createLocalSnapshot = useCallback(
+    async (reason: string): Promise<string> => {
       const db = dbRef.current;
       if (!db) throw new Error('Journal is still loading.');
-      const saved = db.saveEntry(input);
-      syncProjectionFromDb();
-      schedulePersist();
-      return saved;
+      const meta = db.getStatsMeta();
+      const id = createId();
+      const plain = db.exportBytes();
+      const bytes = await encodeForStorage(plain);
+      await saveSnapshot({
+        id,
+        createdAt: new Date().toISOString(),
+        reason,
+        entryCount: meta.entryCount,
+        sizeBytes: bytes.byteLength,
+        bytes,
+      });
+      setSnapshots(await listSnapshots());
+      return id;
     },
-    [syncProjectionFromDb, schedulePersist],
+    [encodeForStorage],
   );
 
-  const deleteEntry = useCallback(
-    (id: string) => {
+  const enablePin = useCallback(
+    async (pin: string, autoLockMinutes: number) => {
+      if (pin.length < 4) throw new Error('PIN must be at least 4 characters.');
+      const salt = generateSalt();
+      const hash = await hashPin(pin, salt, PIN_ITERATIONS);
+      await persistNow(true); // ensure current data flushed before enabling
+      const cfg: VaultConfig = {
+        mode: 'pin',
+        autoLockMinutes,
+        pinSaltB64: toBase64(salt),
+        pinHashB64: hash,
+        pinIterations: PIN_ITERATIONS,
+        updatedAt: new Date().toISOString(),
+      };
+      writeVaultConfig(cfg);
+      syncVaultConfig(cfg);
+      lastActivityRef.current = Date.now();
+    },
+    [persistNow, syncVaultConfig],
+  );
+
+  const enableVault = useCallback(
+    async (passphrase: string, autoLockMinutes: number) => {
+      if (passphrase.length < 8) throw new Error('Vault passphrase must be at least 8 characters.');
       const db = dbRef.current;
-      if (!db) return;
-      db.deleteEntry(id);
-      syncProjectionFromDb();
-      schedulePersist();
+      if (!db) throw new Error('Journal is not ready.');
+
+      // Pre-enable safety snapshot (encrypted below along with all others).
+      await createLocalSnapshot('Before enabling encrypted vault');
+
+      const salt = generateSalt();
+      const key = await deriveVaultKey(passphrase, salt, VAULT_ITERATIONS);
+      const cfg: VaultConfig = {
+        mode: 'vault',
+        autoLockMinutes,
+        saltB64: toBase64(salt),
+        iterations: VAULT_ITERATIONS,
+        updatedAt: new Date().toISOString(),
+      };
+
+      // Persist config with salt; envelope also embeds its own salt so any interruption is recoverable.
+      writeVaultConfig(cfg);
+      syncVaultConfig(cfg);
+      vaultKeyRef.current = key;
+      vaultSaltRef.current = salt;
+
+      // Encrypt all existing snapshots (including the pre-enable snapshot) with new key.
+      await rekeySnapshots(null, key, salt);
+
+      // Write encrypted SQLite bytes and verify decryption round-trip from IndexedDB.
+      const envelope = await encryptBlobWithKey(db.exportBytes(), key, salt);
+      await saveDatabaseBytes(envelope);
+      const check = await loadDatabaseBytes();
+      if (!check || !isVaultBlob(check)) throw new Error('Encrypted vault could not be verified in storage.');
+      await decryptBlobWithKey(check, key);
+      lastActivityRef.current = Date.now();
     },
-    [syncProjectionFromDb, schedulePersist],
+    [createLocalSnapshot, rekeySnapshots, syncVaultConfig],
   );
 
-  const deleteEntriesByDate = useCallback(
-    (date: string) => {
+  const changePin = useCallback(
+    async (currentPin: string, newPin: string) => {
+      const cfg = vaultConfigRef.current;
+      if (cfg.mode !== 'pin' || !cfg.pinSaltB64 || !cfg.pinHashB64) throw new Error('PIN lock is not enabled.');
+      const ok = await verifyPin(currentPin, cfg.pinSaltB64, cfg.pinHashB64, cfg.pinIterations || PIN_ITERATIONS);
+      if (!ok) throw new Error('Current PIN is incorrect.');
+      if (newPin.length < 4) throw new Error('New PIN must be at least 4 characters.');
+      const salt = generateSalt();
+      const hash = await hashPin(newPin, salt, PIN_ITERATIONS);
+      const next: VaultConfig = {
+        ...cfg,
+        pinSaltB64: toBase64(salt),
+        pinHashB64: hash,
+        pinIterations: PIN_ITERATIONS,
+        updatedAt: new Date().toISOString(),
+      };
+      writeVaultConfig(next);
+      syncVaultConfig(next);
+    },
+    [syncVaultConfig],
+  );
+
+  const changeVaultPassphrase = useCallback(
+    async (newPassphrase: string) => {
+      const cfg = vaultConfigRef.current;
+      if (cfg.mode !== 'vault' || lockedRef.current) throw new Error('Unlock the encrypted vault first.');
+      if (newPassphrase.length < 8) throw new Error('New passphrase must be at least 8 characters.');
+      const oldKey = vaultKeyRef.current;
+      if (!oldKey) throw new Error('Session key unavailable.');
+      const newSalt = generateSalt();
+      const newKey = await deriveVaultKey(newPassphrase, newSalt, VAULT_ITERATIONS);
+
+      // Re-encrypt stored snapshots with new key/salt, then live DB envelope.
+      await rekeySnapshots(oldKey, newKey, newSalt);
       const db = dbRef.current;
-      if (!db) return;
-      db.deleteEntriesByDate(date);
-      syncProjectionFromDb();
-      schedulePersist();
+      if (db) {
+        const envelope = await encryptBlobWithKey(db.exportBytes(), newKey, newSalt);
+        await saveDatabaseBytes(envelope);
+      }
+
+      const next: VaultConfig = {
+        ...cfg,
+        saltB64: toBase64(newSalt),
+        iterations: VAULT_ITERATIONS,
+        updatedAt: new Date().toISOString(),
+      };
+      vaultKeyRef.current = newKey;
+      vaultSaltRef.current = newSalt;
+      writeVaultConfig(next);
+      syncVaultConfig(next);
+
+      // Verify new passphrase decrypts stored envelope cleanly.
+      const check = await loadDatabaseBytes();
+      if (check && isVaultBlob(check)) {
+        await decryptBlobWithKey(check, newKey);
+      }
     },
-    [syncProjectionFromDb, schedulePersist],
+    [rekeySnapshots, syncVaultConfig],
   );
 
-  const updateSettings = useCallback(
-    (patch: Partial<JournalSettings>) => {
-      const db = dbRef.current;
-      if (!db) return;
-      const next = db.saveSettings(patch);
-      setSettings(next);
-      // Coalesce rapid typing (e.g. journal title input) into one serialized IndexedDB write.
-      schedulePersist();
+  const updateAutoLock = useCallback(
+    (minutes: number) => {
+      const cfg = vaultConfigRef.current;
+      if (cfg.mode === 'off') return;
+      const clean = Math.min(120, Math.max(0, Math.round(minutes)));
+      const next: VaultConfig = { ...cfg, autoLockMinutes: clean, updatedAt: new Date().toISOString() };
+      writeVaultConfig(next);
+      syncVaultConfig(next);
+      lastActivityRef.current = Date.now();
     },
-    [schedulePersist],
+    [syncVaultConfig],
   );
 
-  const createLocalSnapshot = useCallback(async (reason: string) => {
+  const disableProtection = useCallback(async () => {
+    const cfg = vaultConfigRef.current;
+    if (cfg.mode === 'off') return;
     const db = dbRef.current;
-    if (!db) throw new Error('Journal is still loading.');
-    const meta = db.getStatsMeta();
-    const id = createId();
-    await saveSnapshot({
-      id,
-      createdAt: new Date().toISOString(),
-      reason,
-      entryCount: meta.entryCount,
-      sizeBytes: db.exportBytes().byteLength,
-      bytes: db.exportBytes(),
-    });
-    const list = await listSnapshots();
-    setSnapshots(list);
-    void MAX_SNAPSHOTS;
-    return id;
-  }, []);
+
+    if (cfg.mode === 'vault') {
+      if (lockedRef.current || !db) throw new Error('Unlock the vault before disabling encryption.');
+      // Write plaintext SQLite back to IndexedDB and decrypt snapshots BEFORE clearing config/key.
+      const plain = db.exportBytes();
+      await saveDatabaseBytes(plain);
+      await rekeySnapshots(vaultKeyRef.current, null, null);
+    }
+
+    vaultKeyRef.current = null;
+    vaultSaltRef.current = null;
+    const next: VaultConfig = {
+      mode: 'off',
+      autoLockMinutes: 0,
+      updatedAt: new Date().toISOString(),
+    };
+    writeVaultConfig(next);
+    syncVaultConfig(next);
+    setSnapshots(await listSnapshots());
+  }, [rekeySnapshots, syncVaultConfig]);
 
   const refreshSnapshots = useCallback(async () => {
+    if (lockedRef.current) return;
     setSnapshots(await listSnapshots());
   }, []);
 
@@ -300,8 +633,16 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     async (id: string) => {
       const stored = await getSnapshot(id);
       if (!stored) throw new Error('That snapshot no longer exists.');
-      const candidate = await JournalDatabase.fromBytes(stored.bytes);
-      // Snapshot the current state before rolling back so restore itself is reversible.
+      let plain: Uint8Array = stored.bytes;
+      if (isVaultBlob(stored.bytes)) {
+        if (!vaultKeyRef.current) throw new Error('Unlock the vault to restore an encrypted snapshot.');
+        try {
+          plain = await decryptBlobWithKey(stored.bytes, vaultKeyRef.current);
+        } catch {
+          throw new Error('Could not decrypt snapshot with current vault passphrase.');
+        }
+      }
+      const candidate = await JournalDatabase.fromBytes(plain);
       await createLocalSnapshot('Before snapshot restore');
       const old = dbRef.current;
       dbRef.current = candidate;
@@ -317,6 +658,56 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     await deleteSnapshot(id);
     setSnapshots(await listSnapshots());
   }, []);
+
+  const projection = useMemo(() => toProjection(entries), [entries]);
+  const byDate = projection.byDate;
+  const byYear = projection.byYear;
+  const getEntriesForDate = useCallback((date: string) => byDate.get(date) || [], [byDate]);
+
+  const saveEntry = useCallback(
+    (input: EntryInput) => {
+      const db = dbRef.current;
+      if (!db || lockedRef.current) throw new Error('Journal is locked or still loading.');
+      const saved = db.saveEntry(input);
+      syncProjectionFromDb();
+      schedulePersist();
+      return saved;
+    },
+    [syncProjectionFromDb, schedulePersist],
+  );
+
+  const deleteEntry = useCallback(
+    (id: string) => {
+      const db = dbRef.current;
+      if (!db || lockedRef.current) return;
+      db.deleteEntry(id);
+      syncProjectionFromDb();
+      schedulePersist();
+    },
+    [syncProjectionFromDb, schedulePersist],
+  );
+
+  const deleteEntriesByDate = useCallback(
+    (date: string) => {
+      const db = dbRef.current;
+      if (!db || lockedRef.current) return;
+      db.deleteEntriesByDate(date);
+      syncProjectionFromDb();
+      schedulePersist();
+    },
+    [syncProjectionFromDb, schedulePersist],
+  );
+
+  const updateSettings = useCallback(
+    (patch: Partial<JournalSettings>) => {
+      const db = dbRef.current;
+      if (!db || lockedRef.current) return;
+      const next = db.saveSettings(patch);
+      setSettings(next);
+      schedulePersist();
+    },
+    [schedulePersist],
+  );
 
   const exportZip = useCallback(
     async (password?: string) => {
@@ -367,9 +758,8 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   const importData = useCallback(
     async (bytes: Uint8Array, mode: ImportMode, password?: string, kind: 'auto' | 'json' = 'auto'): Promise<ImportSummary> => {
       const db = dbRef.current;
-      if (!db) throw new Error('Journal is still loading.');
+      if (!db || lockedRef.current) throw new Error('Journal is locked or still loading.');
 
-      // Parse and validate in an isolated database BEFORE touching current data.
       let incomingEntries: JournalEntry[];
       let incomingSettings: JournalSettings | null;
       let incomingDb: JournalDatabase | null = null;
@@ -384,9 +774,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        // Always take a safety snapshot before any import.
         await createLocalSnapshot(`Before ${mode === 'replace' ? 'replace' : 'merge'} import`);
-
         if (mode === 'replace') {
           db.replaceAllData(incomingEntries, incomingSettings);
           syncProjectionFromDb();
@@ -407,7 +795,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
 
   const loadSampleJournal = useCallback(async () => {
     const db = dbRef.current;
-    if (!db) throw new Error('Journal is still loading.');
+    if (!db || lockedRef.current) throw new Error('Journal is locked or still loading.');
     await createLocalSnapshot('Before loading sample journal');
     const sample = buildSampleEntries();
     const summary = db.mergeEntries(sample, { spanPreset: 'past-ending-this', journalTitle: 'Five Years of Us' });
@@ -418,7 +806,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
 
   const clearSampleJournal = useCallback(async () => {
     const db = dbRef.current;
-    if (!db) throw new Error('Journal is still loading.');
+    if (!db || lockedRef.current) throw new Error('Journal is locked or still loading.');
     await createLocalSnapshot('Before removing sample entries');
     const sampleIds = db.getAllEntries().filter(isSampleEntry).map((e) => e.id);
     db.db.run('BEGIN TRANSACTION');
@@ -436,7 +824,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
 
   const clearJournal = useCallback(async () => {
     const db = dbRef.current;
-    if (!db) throw new Error('Journal is still loading.');
+    if (!db || lockedRef.current) throw new Error('Journal is locked or still loading.');
     await createLocalSnapshot('Before clearing journal');
     db.clearAllEntries();
     syncProjectionFromDb();
@@ -449,6 +837,16 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<JournalContextValue>(
     () => ({
       ready,
+      locked,
+      vaultConfig,
+      unlock,
+      lockNow,
+      enablePin,
+      enableVault,
+      changePin,
+      changeVaultPassphrase,
+      updateAutoLock,
+      disableProtection,
       initError,
       entries,
       entriesByDate: byDate,
@@ -459,7 +857,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       snapshots,
       hasSampleData: sampleCount > 0,
       sampleCount,
-      getEntriesForDate: getEntriesForDateStable,
+      getEntriesForDate,
       saveEntry,
       deleteEntry,
       deleteEntriesByDate,
@@ -480,6 +878,16 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       ready,
+      locked,
+      vaultConfig,
+      unlock,
+      lockNow,
+      enablePin,
+      enableVault,
+      changePin,
+      changeVaultPassphrase,
+      updateAutoLock,
+      disableProtection,
       initError,
       entries,
       byDate,
@@ -489,7 +897,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       saveState,
       snapshots,
       sampleCount,
-      getEntriesForDateStable,
+      getEntriesForDate,
       saveEntry,
       deleteEntry,
       deleteEntriesByDate,
@@ -510,13 +918,22 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
+  if (locked) {
+    const mode = vaultConfig.mode === 'pin' ? 'pin' : 'vault';
+    return (
+      <JournalContext.Provider value={value}>
+        <LockScreen mode={mode} onUnlock={unlock} />
+      </JournalContext.Provider>
+    );
+  }
+
   return <JournalContext.Provider value={value}>{children}</JournalContext.Provider>;
 }
+
+export { clearAllLocalData };
 
 export function useJournal(): JournalContextValue {
   const ctx = useContext(JournalContext);
   if (!ctx) throw new Error('useJournal must be used inside JournalProvider');
   return ctx;
 }
-
-export { clearAllLocalData };

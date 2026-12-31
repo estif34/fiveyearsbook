@@ -43,12 +43,14 @@ GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, a
 | `installPrompt.ts` | PWA install prompt handling | `initPwaListeners`, `subscribeInstallPrompt`, `canPromptInstall`, `promptInstall`, `isRunningStandalone` |
 | `sampleData.ts` | Sample journal generator (`fyb-sample-` IDs) | `buildSampleEntries`, `isSampleEntry`, `isSampleDataPresent` |
 | `urls.ts` | Domain and cross-host URL helpers | `appTarget`, `appHref`, `homeTarget`, `docsTarget`, `docsHref`, `isAppSubdomain`, `MAIN_ORIGIN`, `GITHUB_URL` |
+| `vault.ts` | Encrypted Vault envelope (`FYBV1` magic + salt + IV + AES-GCM ciphertext), PBKDF2 key derivation (`deriveVaultKey`), blob encrypt/decrypt, PIN hashing/verification, `VaultConfig` localStorage helpers | `encryptBlobWithKey`, `decryptBlobWithKey`, `deriveVaultKey`, `hashPin`, `verifyPin`, `isVaultBlob`, `readVaultConfig`, `writeVaultConfig`, `VAULT_ITERATIONS` |
+| `storageHealth.ts` | `navigator.storage.persisted`/`persist`/`estimate` helpers and byte formatting | `getStorageHealth`, `requestPersistentStorage`, `formatBytes` |
 | `shortcuts.ts` | Keyboard shortcut metadata (single source) | `SHORTCUT_GROUPS` |
 | `hooks.ts` | Cross-host navigation hook | `useOpenLogDate`, `escapeRegExp` |
 
 ### `src/context`
 
-- **`JournalContext.tsx`:** owns `JournalDatabase` instance (`dbRef`), React projection (`entries`, `entriesByDate`, `entriesByYear`, `settings`), serialized persistence queue, snapshots, import/export, sample data, and `BroadcastChannel` multi-tab sync.
+- **`JournalContext.tsx`:** owns `JournalDatabase` instance (`dbRef`), React projection (`entries`, `entriesByDate`, `entriesByYear`, `settings`), serialized persistence queue with vault envelope encoding (`encodeForStorage`), snapshot encryption, unlock/lock lifecycle and auto-lock timers, and `BroadcastChannel` multi-tab sync (including `vault-lock` broadcast and re-lock on cross-tab passphrase change).
 - **`ThemeContext.tsx`:** manages `AppearanceSettings`, applies `data-theme`, `data-accent`, `data-font-size` on `<html>`, updates `<meta name="theme-color">`, persists `fyb.appearance.v3`.
 - **`ToastContext.tsx`:** non-blocking notifications (`useToast()`).
 
@@ -63,6 +65,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, a
 | `Heatmap.tsx` | GitHub-style heatmap grid with month labels, legend, and tooltip |
 | `Modal.tsx` | Accessible dialog: focus trap, Escape close, focus restore, scroll lock |
 | `TourOverlay.tsx` | 6-step single-spotlight tour (mounted fresh per session, `useLayoutEffect` measurement before paint, text hidden until measured, keyboard navigation) |
+| `LockScreen.tsx` | Full-screen lock overlay (PIN or passphrase input, show/hide toggle, error alert); rendered by `JournalProvider` instead of children while locked so app DOM is unmounted. |
+| `VaultSettings.tsx` | `VaultSettingsCard` (PIN/vault enable, change PIN/passphrase, auto-lock, lock now, disable modal) and `StorageHealthCard` (eviction protection, quota estimate). |
 | `ShortcutsModal.tsx` | `ShortcutsList` and `ShortcutsModal` rendering `SHORTCUT_GROUPS` |
 | `LogDatePicker.tsx` | Month/day/year popover for jumping to a date on the log |
 | `GithubIcon.tsx` | Inline GitHub SVG mark |
@@ -89,7 +93,8 @@ These invariants keep Fiveyearsbook reliable — please preserve them in PRs:
    - Accent themes list lives in `ACCENT_THEMES` in `src/lib/types.ts` with matching `tokens.css` blocks.
 6. **CSS tokens for surfaces and accents.** Use `var(--bg-elevated)`, `var(--text)`, `var(--accent-button-bg)`, etc., rather than hardcoded light-only colors inside components, so light, dark, and all six accents work. Brand logo cutouts use `var(--logo-tile-bg)`.
 7. **Keyboard handlers respect text fields.** Global shortcuts (`/`, `?`, `T`, `[`, `]`) must ignore keypresses when `document.activeElement` is an input, textarea, select, or contenteditable, and ignore Ctrl/Meta/Alt modifiers.
-8. **Stable accessible labels.** Prefer real button text and `aria-label` attributes; avoid removing or renaming labels used by E2E tests and assistive technology without updating tests.
+8. **Vault safety invariants:** never write unencrypted bytes to IndexedDB while `vaultConfig.mode === 'vault'` (always go through `encodeForStorage`), always use a fresh random IV per `encryptBlobWithKey` call (never reuse IVs with the same key), derive unlock keys from the **salt embedded in the envelope** rather than assuming config salt, and never reset vault config to `off` without first writing decrypted plaintext back to IndexedDB.
+9. **Stable accessible labels.** Prefer real button text and `aria-label` attributes; avoid removing or renaming labels used by E2E tests and assistive technology without updating tests.
 
 ## Common contributor tasks
 
@@ -150,11 +155,12 @@ Existing suites:
 | `backup.test.ts` | Plain zip round-trip, encrypted round-trip & wrong-password rejection, SHA-256 tamper detection, bare `.sqlite`, JSON, Markdown |
 | `backupReminder.test.ts` | 14-day interval and minimum entry thresholds |
 | `urls.test.ts` | Routing targets on root domain, `app.` subdomain, localhost, `www` |
+| `vault.test.ts` | Envelope magic/salt round-trip, fresh IV per save, GCM wrong-passphrase & tamper rejection, PIN hashing/salting & malformed input safety |
 
 ### Playwright E2E (`tests/e2e.mjs`)
 
 - Builds production bundle (unless `SKIP_E2E_BUILD=1`), starts `vite preview` on port `4179`, and launches Chromium (`/usr/bin/chromium` when present, else Playwright's bundled browser).
-- Tests real browser behavior end to end: IndexedDB persistence across reload, future notes, span presets, theme persistence, sample data cleanup, `.zip` export verified with `sqlite3` CLI, encrypted erase/restore with wrong-password check, subdomain routing via `app.localhost` (`--host-resolver-rules` maps it to 127.0.0.1), DOCS navigation, mobile layout/no-horizontal-overflow, tour sync, fuzzy search, journal rename with spaces, and offline reload + offline entry saving with `context.setOffline(true)`.
+- Tests real browser behavior end to end: IndexedDB persistence across reload, future notes, span presets, theme persistence, sample data cleanup, `.zip` export verified with `sqlite3` CLI, encrypted erase/restore with wrong-password check, subdomain routing via `app.localhost` (`--host-resolver-rules` maps it to 127.0.0.1), DOCS navigation, mobile layout/no-horizontal-overflow, tour sync, fuzzy search, journal rename with spaces, offline reload + offline entry saving with `context.setOffline(true)`, and an isolated context testing Storage health, PIN lock, and Encrypted Vault (ciphertext-only IndexedDB, lock unmounting DOM, wrong/right passphrases, passphrase rotation rejecting old key, disabling back to plain SQLite).
 
 **Tips for reliable E2E tests:**
 
