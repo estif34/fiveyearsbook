@@ -52,3 +52,5 @@ Fiveyearsbook has **no backend server and no accounts**:
 
 > [!IMPORTANT]
 > Because there is no server-side copy, **backups are your responsibility**. Export `.zip` files regularly and keep copies on other storage. If browser site data is cleared without a backup, Fiveyearsbook cannot recover it.
+>
+> **Multi-device in v1:** Fiveyearsbook does not include live cloud sync. Move between browsers or devices by exporting a `.zip` and importing with **Merge** (deduplicated by ID and `updatedAt`).

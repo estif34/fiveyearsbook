@@ -68,6 +68,11 @@ Open `http://localhost:5173/` (landing) or `http://localhost:5173/app` (app). Ex
 | `npm run test:e2e` | Playwright Chromium end-to-end suite (routes, backups, encryption, subdomains, offline) |
 | `npm run verify:backup -- <file.zip>` | Verify a backup `.zip` with `sqlite3` CLI, checksums, and row counts |
 
+## v1.0 scope & roadmap
+
+- **In v1.0:** five-year log, custom start years, prompts, past & future notes, fuzzy search, analytics & heatmaps, `.zip` SQLite backups (with optional AES-256 encryption), JSON/Markdown exports, local snapshots, Encrypted Vault & PIN lock, storage eviction protection, installable offline PWA, print/PDF, themes, guided tour, and error/draft recovery safety nets.
+- **Cross-device transfer in v1:** `.zip` export → **Import → Merge** (deduplicated, conflict-aware). Live multi-device sync is **not** in v1 and is planned for a future release.
+
 ## Documentation & contributing
 
 Full documentation lives in **`docs/`** (rendered directly on the website at `/docs` — single source of truth):

@@ -36,7 +36,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, a
 | `schema.ts` | SQLite DDL, schema/app version, migrations | `SCHEMA_SQL`, `CURRENT_SCHEMA_VERSION`, `APP_VERSION`, `APP_ID`, `applyMigrations` |
 | `sql.ts` | Singleton `sql.js` WASM loader | `getSqlJs()` |
 | `db.ts` | `JournalDatabase` wrapper around a `sql.js` `Database` | `JournalDatabase`, `DEFAULT_JOURNAL_SETTINGS`, `sanitizeSettings`, `normalizeTags`, `createId`, `EntryInput` |
-| `storage.ts` | IndexedDB wrapper (`state` + `snapshots` stores) | `loadDatabaseBytes`, `saveDatabaseBytes`, `saveSnapshot`, `listSnapshots`, `getSnapshot`, `deleteSnapshot`, `clearAllLocalData`, `MAX_SNAPSHOTS` |
+| `storage.ts` | IndexedDB wrapper (`state` + `snapshots` stores) and RAM fallback tracking | `loadDatabaseBytes`, `saveDatabaseBytes`, `saveSnapshot`, `listSnapshots`, `getSnapshot`, `deleteSnapshot`, `getStorageBackend`, `clearAllLocalData` |
 | `crypto.ts` | WebCrypto encryption and hashing | `encryptBytes`, `decryptBytes`, `sha256Hex`, `PBKDF2_ITERATIONS` |
 | `backup.ts` | `.zip` create/read/preview, JSON & Markdown serialization, download helper | `createBackupZip`, `readBackupArchive`, `previewBackupArchive`, `peekBackupEncryption`, `createJsonBackup`, `parseJsonBackup`, `createMarkdownArchive`, `downloadBlob` |
 | `backupReminder.ts` | Last-backup tracking and reminder rule | `computeBackupReminder`, `recordBackupCompleted`, `formatLastBackupLabel`, `getLastBackupAtMs` |
@@ -64,6 +64,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, a
 | `EntryEditor.tsx` | Entry editor: auto-sizing serif textarea, mood buttons, tags, prompt chip, `localStorage` drafts, keyboard save shortcuts |
 | `EntryCard.tsx` | Entry display with inline edit toggle, delete confirmation modal, tag links, optional highlight (`highlightQuery` / `highlightTerms`) |
 | `Heatmap.tsx` | GitHub-style heatmap grid with month labels, legend, and tooltip |
+| `ErrorBoundary.tsx` | React error boundary — recovery UI with Reload and optional emergency `.zip` download from live DB (wraps `JournalProvider` children and outer providers). |
+| `StorageWarningBanner.tsx` | Persistent warning when IndexedDB is blocked and storage falls back to RAM, with one-click `.zip` backup download. |
 | `Modal.tsx` | Accessible dialog: focus trap, Escape close, focus restore, scroll lock |
 | `TourOverlay.tsx` | 6-step single-spotlight tour (mounted fresh per session, `useLayoutEffect` measurement before paint, text hidden until measured, keyboard navigation) |
 | `LockScreen.tsx` | Full-screen lock overlay (PIN or passphrase input, show/hide toggle, error alert); rendered by `JournalProvider` instead of children while locked so app DOM is unmounted. |
@@ -156,6 +158,7 @@ Existing suites:
 | `backup.test.ts` | Plain zip round-trip, encrypted round-trip & wrong-password rejection, SHA-256 tamper detection, bare `.sqlite`, JSON, Markdown |
 | `backupReminder.test.ts` | 14-day interval and minimum entry thresholds |
 | `urls.test.ts` | Routing targets on root domain, `app.` subdomain, localhost, `www` |
+| `release.test.ts` | `ErrorBoundary.getDerivedStateFromError` recovery state for Error and string throws |
 | `vault.test.ts` | Envelope magic/salt round-trip, fresh IV per save, GCM wrong-passphrase & tamper rejection, PIN hashing/salting & malformed input safety |
 
 ### Playwright E2E (`tests/e2e.mjs`)
