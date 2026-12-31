@@ -1,42 +1,37 @@
-# Backups & data (SQLite .zip)
+# Backups & data
 
-Fiveyearsbook is designed so you **own your journal outright**. Its primary backup format is modeled on **Actual Budget's export**: a `.zip` file containing a real SQLite database alongside metadata you can inspect yourself.
+Fiveyearsbook's primary backup format is a **`.zip` archive containing a real SQLite database**, similar to Actual Budget's portable export. Your entries and journal settings travel together in a standard database file that any SQLite tool can read.
 
 ## Why SQLite inside a .zip?
 
-Many apps only offer proprietary JSON or CSV exports. Fiveyearsbook does offer JSON and Markdown, but SQLite `.zip` is the primary format because:
+- **Lossless by design:** the live database is SQLite (`sql.js` WASM). Export serializes the database directly via `db.export()` — it does not convert to an intermediate schema.
+- **Portable and durable:** an unencrypted `fiveyearsbook.sqlite` opens in `sqlite3`, DB Browser for SQLite, Python's `sqlite3` module, and virtually every programming language.
+- **Verifiable:** `manifest.json` records a SHA-256 checksum, and SQLite provides `PRAGMA integrity_check`.
 
-1. **It is the real database.** Fiveyearsbook runs SQLite on WebAssembly (`sql.js`). Your export is literally the SQLite database file (`db.export()` bytes) zipped up — not a translation into a different schema.
-2. **It opens everywhere, forever.** SQLite is one of the most durable file formats ever created. You can open an unencrypted `fiveyearsbook.sqlite` with `sqlite3` on Linux/macOS, DB Browser for SQLite on Windows/Mac/Linux, or any programming language's standard library — decades from now, even if this web app no longer exists.
-3. **You get settings and schema versioning too.** Not just entries — your start-year preset, prompt settings, and schema version live inside the same database.
-4. **Integrity is verifiable.** SQLite has built-in `PRAGMA integrity_check`, and Fiveyearsbook adds a SHA-256 checksum in `manifest.json`.
+> [!NOTE]
+> An **unencrypted** `.sqlite` file is plain SQLite data: anyone with the file can read it. Use the backup password option when storing backups in cloud drives, email, or shared folders.
 
-> [!TIP]
-> Security note: an unencrypted `.sqlite` file is a **plain binary database**. Anyone with access to that file can read your entries with `sqlite3`. Local storage on your machine is protected by your OS user account and disk encryption, but if you email a backup or store it in a shared cloud folder, **turn on password encryption** (below).
+## Archive structure
 
-## What is inside the .zip?
-
-An unencrypted export named `fiveyearsbook-YYYY-MM-DD-HHmm.zip` contains three files:
+Unencrypted export (`fiveyearsbook-YYYY-MM-DD-HHmm.zip`):
 
 ```
-fiveyearsbook-2026-12-31-1704.zip
-├── fiveyearsbook.sqlite     # Standard SQLite 3 database (all entries + settings + meta)
-├── manifest.json            # Format version, app version, entry count, date range, SHA-256 checksum
-└── README.txt               # Plain-text explanation and sqlite3 CLI examples
+fiveyearsbook.sqlite     # SQLite 3 database (entries, settings, meta)
+manifest.json            # Format version, counts, date range, SHA-256 checksum
+README.txt               # Plain-text format notes and sqlite3 examples
 ```
 
-When you provide an **encryption password**, the plaintext database inside is replaced by an encrypted blob:
+Encrypted export (`fiveyearsbook-YYYY-MM-DD-HHmm-encrypted.zip`):
 
 ```
-fiveyearsbook-2026-12-31-1704-encrypted.zip
-├── fiveyearsbook.sqlite.enc # AES-256-GCM ciphertext of the entire SQLite file
-├── manifest.json            # encrypted: true + cipher parameters (salt, iv, KDF iterations)
-└── README.txt
+fiveyearsbook.sqlite.enc # AES-256-GCM ciphertext of the full SQLite file
+manifest.json            # encrypted: true, cipher parameters, plaintext checksum
+README.txt
 ```
 
-Filenames of exported archives follow `fiveyearsbook-<YYYY-MM-DD-HHmm>[-encrypted].zip` using your local time (`formatFileTimestamp()`).
+Timestamps in filenames use local time (`formatFileTimestamp()` in `src/lib/backup.ts`).
 
-### `manifest.json` example
+### `manifest.json`
 
 ```json
 {
@@ -45,35 +40,32 @@ Filenames of exported archives follow `fiveyearsbook-<YYYY-MM-DD-HHmm>[-encrypte
   "appVersion": "1.0.0",
   "exportedAt": "2026-12-31T17:04:12.334Z",
   "entryCount": 412,
-  "dateRange": {
-    "min": "2022-01-03",
-    "max": "2031-12-31"
-  },
+  "dateRange": { "min": "2022-01-03", "max": "2031-12-31" },
   "encrypted": false,
   "files": {
     "database": "fiveyearsbook.sqlite",
-    "checksumSha256": "9f2c…(64 hex characters)…a1"
+    "checksumSha256": "<64-char hex sha256 of the decrypted SQLite file>"
   }
 }
 ```
 
-When encrypted, `encrypted` is `true`, `files.database` is `fiveyearsbook.sqlite.enc`, and a `cipher` object is added:
+When `encrypted` is `true`, `files.database` is `"fiveyearsbook.sqlite.enc"` and `cipher` is present:
 
 ```json
 "cipher": {
   "algorithm": "AES-GCM-256",
   "kdf": "PBKDF2-SHA-256",
   "iterations": 310000,
-  "saltB64": "base64-encoded-16-byte-random-salt",
-  "ivB64": "base64-encoded-12-byte-random-iv"
+  "saltB64": "<base64 16-byte salt>",
+  "ivB64": "<base64 12-byte IV>"
 }
 ```
 
-Important detail: `files.checksumSha256` is always the **SHA-256 of the decrypted, plaintext SQLite bytes**. After decryption, Fiveyearsbook verifies that hash — guaranteeing you imported the exact database the backup author created.
+`checksumSha256` is always the hash of the **decrypted, plaintext SQLite bytes**. Decryption happens first, then the hash is checked.
 
-## The SQLite schema
+## SQLite schema
 
-Database file format: **SQLite 3**, `PRAGMA user_version = 1` (schema migrations in `src/lib/schema.ts`).
+Current schema version is **1**, tracked in SQLite's native `PRAGMA user_version` (`src/lib/schema.ts`).
 
 ```sql
 CREATE TABLE meta (
@@ -88,118 +80,105 @@ CREATE TABLE settings (
 
 CREATE TABLE entries (
   id TEXT PRIMARY KEY,
-  date TEXT NOT NULL,                     -- local calendar date YYYY-MM-DD
+  date TEXT NOT NULL,
   content TEXT NOT NULL DEFAULT '',
   mood INTEGER CHECK (mood IS NULL OR (mood >= 1 AND mood <= 5)),
-  tags TEXT NOT NULL DEFAULT '[]',        -- JSON array of normalized tag strings
+  tags TEXT NOT NULL DEFAULT '[]',
   prompt_id TEXT,
   prompt_text TEXT,
-  created_at TEXT NOT NULL,               -- ISO-8601 UTC timestamp
-  updated_at TEXT NOT NULL                -- ISO-8601 UTC timestamp
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
 );
 
 CREATE INDEX idx_entries_date ON entries(date);
 CREATE INDEX idx_entries_updated_at ON entries(updated_at);
 ```
 
-### What is stored in each table
+### Column and table details
 
-- **`meta`:** key-value pairs `app` (`fiveyearsbook`), `app_version`, `schema_version`, and `created_at`.
-- **`settings`:** each journal setting stored as a JSON-encoded value under its key (`spanPreset`, `customStartYear`, `entryStyle`, `promptMode`, `customPrompts`, `weekConvention`, `weekStart`, `journalTitle`, `heatmapMetric`).
-- **`entries`:** your entries. IDs are UUIDs (`crypto.randomUUID()`). `tags` is a JSON text array of lowercase hyphenated tags (max 12 per entry, each max 40 characters).
-  - `prompt_text` is the snapshot of the question at write time.
-  - Dates are stored as **`YYYY-MM-DD` local calendar strings**, never converted through UTC midnight — writing at 11 PM never accidentally shifts an entry to the next day in SQLite.
+- **`meta`:** `app` (`"fiveyearsbook"`), `app_version`, `schema_version`, `created_at`.
+- **`settings`:** JSON-encoded journal settings (`spanPreset`, `customStartYear`, `entryStyle`, `promptMode`, `customPrompts`, `weekConvention`, `weekStart`, `journalTitle`, `heatmapMetric`).
+- **`entries`:**
+  - `id`: UUID (`crypto.randomUUID()`).
+  - `date`: local calendar date `YYYY-MM-DD` (never UTC-shifted).
+  - `mood`: integer 1–5 or `NULL`.
+  - `tags`: JSON array of normalized strings (lowercase, spaces to hyphens, `#` stripped, max 40 chars each, max 12 tags per entry).
+  - `prompt_id`, `prompt_text`: optional question id and question text snapshot.
+  - `created_at`, `updated_at`: ISO-8601 UTC timestamps.
 
-### Inspecting your backup with `sqlite3`
-
-Unzip the archive and query it with any standard SQLite tool:
+## Inspecting with `sqlite3`
 
 ```bash
 unzip fiveyearsbook-2026-12-31-1704.zip
 
-# Check database integrity
+# Integrity check
 sqlite3 fiveyearsbook.sqlite "PRAGMA integrity_check;"
-# → ok
+# -> ok
 
-# Read entries for December 31 across all years
+# Five years of December 31 side by side
 sqlite3 -header -column fiveyearsbook.sqlite \
-  "SELECT substr(date,1,4) AS year, date, substr(content,1,60) AS preview
+  "SELECT substr(date,1,4) AS year, substr(content,1,80) AS entry
    FROM entries WHERE substr(date,6,5) = '12-31' ORDER BY date;"
 
-# See your start-year setting
-sqlite3 fiveyearsbook.sqlite "SELECT value FROM settings WHERE key = 'spanPreset';"
-
-# Export an entire year to CSV using sqlite3's built-in .mode
+# Export 2026 to CSV
 sqlite3 -csv -header fiveyearsbook.sqlite \
   "SELECT date, mood, content FROM entries WHERE date LIKE '2026-%' ORDER BY date" > 2026.csv
 ```
 
-For encrypted backups (`fiveyearsbook.sqlite.enc`), the simplest way to read them is to **import them in Fiveyearsbook** (or decrypt the bytes with any AES-256-GCM tool using PBKDF2-SHA-256, 310,000 iterations, and the base64 `saltB64`/`ivB64` from `manifest.json`).
+Encrypted backups must be imported in Fiveyearsbook with their password (or decrypted with AES-256-GCM using the parameters in `manifest.json`).
 
-### One-command verification script
+### Verification script
 
-This repository includes a Node script that verifies a `.zip` or `.sqlite` file with the real `sqlite3` CLI — checking zip structure, `manifest.json` SHA-256 checksum, `PRAGMA integrity_check`, and that the actual row count matches `manifest.json`:
+The repo includes `scripts/verify-sqlite-export.mjs` (`npm run verify:backup -- <file.zip|.sqlite>`). It checks:
 
-```bash
-npm run verify:backup -- /path/to/fiveyearsbook-2026-12-31.zip
-# or directly:
-node scripts/verify-sqlite-export.mjs /path/to/fiveyearsbook-2026-12-31.zip
-```
+1. Zip structure and `manifest.json` validity
+2. SHA-256 checksum against `manifest.json` (for unencrypted files)
+3. `sqlite3` `PRAGMA integrity_check` equals `ok`
+4. Actual row count matches `manifest.entryCount`
 
-If `sqlite3` is not installed on your machine, the script still verifies the zip structure and SHA-256 checksum and tells you how to install `sqlite3` for full checks. Encrypted `.zip` files are recognized and explained (they must be unlocked with their password in the app, since plaintext never touches the archive).
+It requires the `sqlite3` CLI for steps 3–4 and prints a clear note if `sqlite3` is not installed. For encrypted archives it verifies zip and manifest structure and explains they must be opened in the app.
 
-## How import works (safely)
+## Import flow and safety
 
-Import lives in **Settings → Export & import**, or drag-and-drop onto the dropzone. Fiveyearsbook accepts:
+Import is available in **Settings → Export & import** (click or drag-and-drop). Accepted formats:
 
-- `.zip` archives created by Fiveyearsbook (encrypted or unencrypted).
-- **Bare `.sqlite` or `.db` files** (if you unzipped a backup manually or edited your database in DB Browser for SQLite). These are detected by the 16-byte `SQLite format 3\0` file header.
-- `.json` files previously exported from Fiveyearsbook.
+- Fiveyearsbook `.zip` backups (encrypted or plain)
+- Bare `.sqlite` or `.db` files (detected by the 16-byte `"SQLite format 3\0"` header)
+- `.json` backups exported by Fiveyearsbook
 
-The import sequence (`previewImport` → modal → `importData` in `JournalContext`) is strictly ordered:
+Steps performed (`previewImport` / `importData` in `JournalContext`, reading via `src/lib/backup.ts` and `JournalDatabase` in `src/lib/db.ts`):
 
-1. **Isolation:** the incoming file is unzipped and decrypted into memory. If it is a SQLite database, it is opened into a **brand-new temporary `Database` object** — never directly into your live database.
+1. **Isolated open:** incoming data is unpacked and decrypted in memory, then opened in a **separate temporary SQLite `Database`** — never directly into the live database.
 2. **Validation:**
-   - Minimum size and `"SQLite format 3"` magic header check.
+   - SQLite 3 file header and minimum size.
    - `PRAGMA integrity_check` must return `ok`.
-   - Required `entries` and `meta` tables must exist, and `meta.app` must be `fiveyearsbook` (so you don't accidentally import an unrelated SQLite database).
-   - `manifest.json` format must be `fiveyearsbook-backup`, and the **SHA-256 checksum** must match.
-   - Schema migrations run only on this isolated temporary database (`PRAGMA user_version` check rejects databases from a newer, incompatible future schema).
-3. **Preview:** the import dialog shows how many entries are in the file, the year span, and **how many calendar days overlap** with dates you currently have entries on.
-4. **Safety snapshot:** before any mutation, Fiveyearsbook automatically saves a **local snapshot** of your current database (`"Before replace import"` or `"Before merge import"`) into IndexedDB.
-5. **Apply** the chosen mode:
+   - Required tables `entries` and `meta` must exist and `meta.app` must equal `"fiveyearsbook"`.
+   - `manifest.json` `format` must be `"fiveyearsbook-backup"`, and `checksumSha256` must match.
+   - Schema migration check via `PRAGMA user_version` — files with a newer schema version than the app supports are rejected with a clear message before any changes occur.
+3. **Preview modal:** shows entry count, overlapping calendar days with current data, and years covered. For encrypted files, an incorrect password fails cleanly here with a specific message before any import step runs.
+4. **Safety snapshot:** a full local snapshot of the current journal is saved to IndexedDB immediately before applying changes.
+5. **Apply** the selected mode inside SQLite transactions.
 
-### Merge vs. Replace — exact rules
+### Merge (`mergeEntries`) — exact rules
 
-**Merge into current journal (default, non-destructive):**
+Non-destructive; combines two journals:
 
-- If an incoming entry's `id` already exists locally: compare `updatedAt` ISO timestamps. **The newer version wins** (and its original `updatedAt` is preserved so future merges remain deterministic). If the local one is newer, the incoming one is skipped.
-- If the incoming `id` is new, but an existing entry already has the **exact same `date` and identical trimmed `content`**: it is **skipped** (deduplication — so importing the same backup twice never doubles your journal).
-- Otherwise the entry is **added** (with a fresh UUID so cross-backup ID collisions can never occur).
-- Import runs inside a single SQLite transaction (`BEGIN TRANSACTION` … `COMMIT`, with `ROLLBACK` on any error).
-- Journal settings from the backup are also applied via `saveSettings()` (sanitized against defaults).
+- Entry `id` already exists locally: compare `updatedAt` (ISO strings). The newer version wins and keeps its incoming `updatedAt`; older incoming versions are skipped.
+- New `id`, but **identical `date` + identical trimmed `content`** already exists: skipped (deduplication — importing the same file twice is idempotent).
+- Otherwise: **inserted**, preserving the incoming `id` if not already in use (generating a UUID only on ID collision or missing ID).
+- Runs inside a single SQLite transaction with rollback on error.
+- Journal settings from the imported file are also applied through `saveSettings()` (passed through `sanitizeSettings`).
 
-**Replace current journal entirely:**
+Returns counts `{ added, updated, skipped, settingsUpdated }`.
 
-- Deletes all current entries and inserts the incoming entries inside a single transaction.
-- Restores journal settings from the backup.
-- Your previous entries are **not** immediately unrecoverable if you changed your mind — the pre-import local snapshot is listed under **Settings → Local snapshots**, where you can restore it in one click.
+### Replace (`replaceAllData`)
 
-## Last-backup tracking & gentle reminders
-
-Fiveyearsbook remembers when you last downloaded a `.zip` backup on that browser (`localStorage` key `fyb.lastBackupAt`, a timestamp):
-
-- **Settings → Export & import** shows a pill like *"Last .zip backup: today"* or *"Last .zip backup: 21 days ago"*.
-- A gentle reminder note appears in Settings — and a tiny amber dot appears on the top-bar **Backup .zip** button — only when:
-  - your journal is non-empty **and** you haven't exported a `.zip` from that browser after writing 5+ entries, **or**
-  - **14 or more days** have passed since your last `.zip` export.
-- Once you download a `.zip` (from either Settings or the top-bar button), the reminder clears immediately. This is intentionally calm and never pops up modals.
+- Deletes all current entries and inserts incoming entries inside a single transaction, and restores settings from the file.
+- Recoverable afterwards from the **pre-import snapshot** saved in Settings → Local snapshots.
 
 ## Other export formats
 
-### JSON (`.json`)
-
-`fiveyearsbook-YYYY-MM-DD-HHmm.json` contains:
+### JSON (`fiveyearsbook-YYYY-MM-DD-HHmm.json`)
 
 ```json
 {
@@ -207,49 +186,35 @@ Fiveyearsbook remembers when you last downloaded a `.zip` backup on that browser
   "formatVersion": 1,
   "appVersion": "1.0.0",
   "exportedAt": "…",
-  "settings": { "spanPreset": "past-ending-this", "customStartYear": 2022 },
-  "entries": [ { "id": "…", "date": "2026-12-31", "content": "…", "mood": 4, "tags": ["gratitude"], "promptId": null, "promptText": null, "createdAt": "…", "updatedAt": "…" } ]
+  "settings": { "spanPreset": "past-ending-this", "journalTitle": "…" },
+  "entries": [ { "id": "…", "date": "YYYY-MM-DD", "content": "…", "mood": 4, "tags": ["…"], "promptId": null, "promptText": null, "createdAt": "…", "updatedAt": "…" } ]
 }
 ```
 
-JSON backups are **not encrypted** and do not contain the manifest checksum wrapper. They support the same Merge/Replace import flow and automatic pre-import snapshot.
+JSON is not encrypted. It uses the same Merge / Replace preview flow and automatic pre-import snapshot. On import, entries missing valid dates or non-empty content are skipped rather than crashing.
 
-### Markdown (`.zip`)
+### Markdown `.zip` (`fiveyearsbook-markdown-YYYY-MM-DD-HHmm.zip`)
 
-Produces `fiveyearsbook-markdown-YYYY-MM-DD-HHmm.zip` with one Markdown file per year that has entries:
-
-```
-2022/fiveyearsbook-2022.md
-2023/fiveyearsbook-2023.md
-…
-2026/fiveyearsbook-2026.md
-```
-
-Each entry inside a year's file looks like:
-
-```markdown
-## Thursday, December 31, 2026
-
-> What do you want to remember about how today felt?
-
-Made soup and called my mom. The rain finally stopped at 4pm.
-
-Mood: Good · Tags: #gratitude #family
-
----
-```
-
-This is ideal for Obsidian vaults, static site generators, or simply reading in Notepad decades from now. Markdown is a one-way export for reading — to restore into Fiveyearsbook, use `.zip` SQLite or JSON.
+One file per year that has entries (`<year>/fiveyearsbook-<year>.md`), chronological ascending, with prompt blockquote, body, mood label, and `#tags` footer. Intended for reading and tools like Obsidian — Markdown is export-only (not imported back). For restoration use `.zip` or `.json`.
 
 ## Local snapshots
 
-Fiveyearsbook keeps automatic and manual backups inside the same browser using IndexedDB database `fiveyearsbook-storage`:
+Snapshots live in IndexedDB (`fiveyearsbook-storage`, object store `snapshots`, key path `id`, index on `createdAt`):
 
-- Object store `state` holds the current serialized SQLite file (`key = 'sqlite'`) plus its last-saved timestamp in app state.
-- Object store `snapshots` (keyed by snapshot `id`, indexed on `createdAt`) stores complete SQLite binary snapshots with a `reason`, `entryCount`, `sizeBytes`, and timestamp.
-- Maximum **20 snapshots** (`MAX_SNAPSHOTS`); oldest snapshots are pruned automatically.
-- Snapshots are created automatically before: **replace imports, merge imports, snapshot restores (snapshot of your pre-restore state!), loading sample data, removing sample data, and erasing all entries**.
-- Click **Snapshot now** in Settings anytime for a manual restore point.
+- Keep up to **20** (`MAX_SNAPSHOTS`); oldest are pruned automatically.
+- Created automatically **before** merge imports, replace imports, snapshot restores (snapshots your pre-restore state first, making restore reversible), loading sample data, removing sample data, and erasing all entries.
+- Manual snapshots via **Snapshot now** in Settings; restore and delete buttons per snapshot.
 
 > [!WARNING]
-> Local snapshots share the same browser profile and physical device as your live journal. They protect you from *accidental deletion, bad merges, or buggy edits* — they do **not** protect against a lost laptop, SSD failure, or clearing browser storage. For real disaster protection, download `.zip` backups to external storage.
+> Snapshots live on the same browser profile and device as your live journal. They protect against accidental edits or bad imports — **not** against device loss, disk failure, or clearing browser site data. Only exported `.zip` files stored elsewhere protect against those.
+
+## Moving data between browsers or devices
+
+Because there is no cloud sync, use export/import:
+
+- **Different browsers or devices:** download `.zip` on source device → import with **Merge** on destination device. IDs and `updatedAt` timestamps allow repeated merges without duplicates.
+- **Same device, different domain** (for example moving from a `github.io` preview URL to `yourdomain.com`): storage is per origin, so export `.zip` on the old URL and **Merge** on the new URL.
+
+## Last-backup tracking
+
+`localStorage` key `fyb.lastBackupAt` stores the timestamp of the last `.zip` downloaded from either the Settings export button or the top-bar **Backup .zip** button. JSON and Markdown downloads do not update it because they are secondary formats. Settings displays the label and reminder state via `computeBackupReminder()`.

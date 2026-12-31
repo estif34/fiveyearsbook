@@ -1,112 +1,167 @@
-# Source code guide
+# Source code & contributing
 
-A module-by-module map of the codebase for developers contributing to Fiveyearsbook or auditing how their data is handled.
+This guide helps you navigate the codebase and make clean contributions. Start with [Architecture](./07-architecture.md) if you want the data-flow picture first, and see `CONTRIBUTING.md` at the repository root for the short PR checklist.
 
-## `src/lib` — pure domain & data layer
+## Development workflow
 
-| File | Responsibility | Key exports |
-| --- | --- | --- |
-| `types.ts` | Shared TypeScript interfaces and union types | `JournalEntry`, `JournalSettings`, `SpanPreset`, `AppearanceSettings`, `BackupManifest`, `ImportPreview`, `SnapshotMeta`, `DailyPrompt` |
-| `date.ts` | Local-timezone-safe calendar math (`YYYY-MM-DD` never converted via `toISOString()`), ISO-8601 & simple weeks, year progress, five-year spans, leap years, formatting | `todayKey`, `toDateKey`, `parseDateKey`, `isValidDateKey`, `addDays`, `diffDays`, `getISOWeek`, `getSimpleWeek`, `getWeekInfo`, `getYearProgress`, `computeSpan`, `makeDateKey`, `monthDayOf` |
-| `stats.ts` | Pure analytics over entry arrays | `countWords`, `calculateStreaks`, `buildHeatmap`, `computeYearBreakdown`, `computeSpanProgress`, `computeMoodDistribution`, `computeTagFrequency`, `computeWeekdayRhythm`, `entriesByYear`, `totalWords` |
-| `prompts.ts` | 366 curated daily questions keyed by `MM-DD` (`01-01`…`12-31` + `02-29`) plus deterministic custom rotation | `DAILY_PROMPTS`, `getPromptForDate(dateKey, mode, customPrompts)` |
-| `schema.ts` | SQLite DDL, `APP_ID`, `APP_VERSION`, `CURRENT_SCHEMA_VERSION`, idempotent migration runner | `SCHEMA_SQL`, `applyMigrations(db)` |
-| `sql.ts` | Singleton loader for the `sql.js` WASM engine (resolves `sql-wasm.wasm` via Vite `?url` in browser and filesystem path in Node/Vitest) | `getSqlJs()` |
-| `db.ts` | `JournalDatabase` class wrapping a `sql.js` `Database` instance. Prepared statements, CRUD, tag normalization, settings sanitization, transactional `replaceAllData` and conflict-aware `mergeEntries` | `JournalDatabase`, `DEFAULT_JOURNAL_SETTINGS`, `normalizeTags`, `sanitizeSettings`, `createId` |
-| `storage.ts` | Promise-based IndexedDB wrapper (`fiveyearsbook-storage`) with `state` and `snapshots` stores, automatic snapshot pruning to 20, and an in-memory fallback if IndexedDB is blocked | `loadDatabaseBytes`, `saveDatabaseBytes`, `saveSnapshot`, `listSnapshots`, `getSnapshot`, `deleteSnapshot`, `clearAllLocalData` |
-| `crypto.ts` | Web Crypto helpers: PBKDF2-SHA-256 (310k iterations) → AES-256-GCM encryption/decryption and SHA-256 hex digests | `encryptBytes`, `decryptBytes`, `sha256Hex`, `PBKDF2_ITERATIONS` |
-| `backup.ts` | `.zip` archive creation and reading (plain & encrypted), bare SQLite file detection, isolated preview, JSON backup parse/create, Markdown archive export, browser file download helper | `createBackupZip`, `readBackupArchive`, `previewBackupArchive`, `peekBackupEncryption`, `createJsonBackup`, `parseJsonBackup`, `createMarkdownArchive`, `downloadBlob`, `formatFileTimestamp` |
-| `sampleData.ts` | Deterministic, realistic 5-year sample generator. Every sample ID starts with `fyb-sample-` so sample data can be removed without touching user entries | `buildSampleEntries`, `isSampleEntry`, `isSampleDataPresent` |
-| `urls.ts` | Domain & subdomain constants and link target resolution (`{ href, external }`), `BASE_URL` handling | `appTarget`, `appHref`, `homeTarget`, `docsTarget`, `docsHref`, `isAppSubdomain`, `getBasePath`, `GITHUB_URL` |
-| `backupReminder.ts` | Pure backup reminder logic (`computeBackupReminder` — 14-day interval, minimum 5 entries for first nudge) and `localStorage` tracking of `fyb.lastBackupAt`. |
-| `installPrompt.ts` | Captures `beforeinstallprompt` early, exposes `promptInstall`, `canPromptInstall`, and `isRunningStandalone` for the Settings Install card. |
-| `search.ts` | Typo-tolerant fuzzy search (`fuzzySearchEntries` with bounded Damerau-Levenshtein edit distance + transposition support, prefix matching, exact-phrase ranking, `matchedTerms` highlighting) and `editDistanceBounded`. |
-| `shortcuts.ts` | Single source of truth for keyboard shortcut metadata (`SHORTCUT_GROUPS`), shared by the `?` modal and the homepage shortcuts section. |
-| `hooks.ts` | React hooks that bridge URL/domain helpers with React Router navigation | `useOpenLogDate`, `escapeRegExp` |
-
-## `src/context` — application state
-
-- **`ThemeContext.tsx`:** manages `AppearanceSettings` (`mode`, `accent`, `fontSize`), listens to `prefers-color-scheme` when `mode === 'system'`, and writes `data-theme`, `data-accent`, and `data-font-size` onto `<html>` (which drives all CSS variables in `tokens.css`).
-- **`JournalContext.tsx`:** the core `JournalProvider`. Opens IndexedDB bytes on mount via `JournalDatabase.fromBytes()` (or `createEmpty()`), exposes all CRUD, settings, snapshot, export, and import methods, handles debounced persistence, cross-tab `BroadcastChannel` reloads, and safety snapshots before destructive operations.
-- **`ToastContext.tsx`:** lightweight accessible toast stack (`role="status"`, `aria-live="polite"`) with auto-dismissal (4 s for info/success, 6.5 s for errors).
-
-## `src/components` — reusable UI
-
-| Component | Purpose |
-| --- | --- |
-| `Logo.tsx` | `LogoMark` (a classic **rounded-cigar fountain pen** with no pocket clip — smooth curved cap, collar band ring, and leaf nib — on a high-contrast theme tile `--logo-tile-bg`), `LogoWordmark`, and `ThemeToggle`. `public/favicon.svg` uses the same pen mark in default Teal. |
-| `GithubIcon.tsx` | Inline GitHub mark SVG (lucide-react removed brand icons). |
-| `AppLink.tsx` | `SmartLink`, `AppLink`, `DocsLink`, `HomeLink` — render `<a>` for cross-origin targets and React Router `<Link>` for internal targets so subdomain and GitHub Pages base paths never break. |
-| `Modal.tsx` | Accessible dialog with Escape handling, Tab focus trap, backdrop click to close, body scroll lock, and focus restoration on close. |
-| `EntryEditor.tsx` | Auto-resizing serif editor with mood selector (`MOODS` constant: Heavy/Low/Okay/Good/Bright), tag chips, prompt chip, word counter, `localStorage` draft recovery, and keyboard save shortcuts. |
-| `EntryCard.tsx` | Read-only entry display with prompt snapshot, mood label, clickable tag links, edit-in-place toggle, and confirmation modal before deleting. Also exports `highlightText` via query token matching. |
-| `TourOverlay.tsx` | Fast 6-step single-spotlight tour (Log, Write, Search, Insights, Start year, `.zip` Backups). Mounted fresh per session, `useLayoutEffect` instant scroll + measurement before paint, text hidden until its spotlight is measured, no position transitions on the spotlight so it stays locked to the target rect during scroll, keyboard (`←` / `→` / `Esc`) support and `?tour=1` deep links. |
-| `ShortcutsModal.tsx` | Renders the shared keyboard shortcut reference (`ShortcutsList` and `ShortcutsModal`) from `src/lib/shortcuts.ts`. |
-| `Heatmap.tsx` | GitHub-style week-column heatmap with month labels, weekday labels, fixed-position tooltip (never clipped by scroll containers), legend, and click-to-open date callback. |
-
-## `src/pages` — views
-
-- **`LandingPage.tsx`:** hero with interactive spread preview and real first-line composer; perspective ruler (`Y-5` … `Now` … `Y+5`) with clickable year ticks and live context; live year-progress and `W`-week cards; ritual walkthrough; feature bento; dark ownership band; footer with DOCS and GitHub links.
-- **`DocsPage.tsx`:** loads `../../docs/*.md` via `import.meta.glob(..., { query: '?raw', eager: true })` at build time. Provides filterable sidebar, `/docs/:slug` routes, GitHub-style callout parsing (`> [!NOTE]`, `> [!WARNING]`, etc.), copyable code blocks, GFM tables in scroll wrappers, and cross-document `./XX-name.md` link rewriting to `/docs/XX-name`.
-- **`pages/app/PrintReviewPage.tsx`:** Print-ready book pages for a year, five-year span, or all entries (`/app/print`, `/print` on the app subdomain), with print-only CSS (`@media print`) hiding all app chrome.
-- **`pages/app/`:** `AppLayout` (sidebar, topbar with instant `.zip` backup, streak card, mobile bottom nav, `/` shortcut) and the six app views: `FiveYearLogPage`, `CalendarPage`, `InsightsPage`, `MemoriesPage`, `SearchPage`, `SettingsPage`.
-
-## Common maintenance recipes
-
-### Adding a database migration (schema version 2 example)
-
-Schema changes are governed by SQLite's built-in `PRAGMA user_version`, managed in `src/lib/schema.ts`.
-
-1. Bump `CURRENT_SCHEMA_VERSION` from `1` to `2`.
-2. Extend `applyMigrations(db)`:
-   ```ts
-   // in schema.ts
-   export const CURRENT_SCHEMA_VERSION = 2;
-
-   export function applyMigrations(db: any): void {
-     const row = db.exec('PRAGMA user_version');
-     let version = Number(row[0]?.values?.[0]?.[0] ?? 0);
-     if (version > CURRENT_SCHEMA_VERSION) {
-       throw new Error(`Database schema ${version} is newer than supported ${CURRENT_SCHEMA_VERSION}.`);
-     }
-     if (version < 1) {
-       db.run(SCHEMA_SQL); // baseline v1 tables
-     }
-     if (version < 2) {
-       db.run('ALTER TABLE entries ADD COLUMN location TEXT;');
-     }
-     db.run(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`);
-   }
+1. Fork `estif34/fiveyearsbook` and clone your fork.
+2. Create a branch from `main` (`feat/…`, `fix/…`, `docs/…`, `refactor/…`).
+3. Install and run:
+   ```bash
+   npm ci
+   npm run dev
    ```
-   Note: `SCHEMA_SQL` should also be updated to include new columns for brand-new databases.
-3. Update `JournalEntry` in `src/lib/types.ts` (e.g. `location?: string | null`).
-4. Update `rowToEntry()`, `EntryInput`, `saveEntry()`, `replaceAllData()`, and `mergeEntries()` in `src/lib/db.ts` to read and write the column.
-5. Add round-trip tests in `tests/db.test.ts` proving: a v1 database opens and upgrades cleanly, `user_version` becomes `2`, and exporting and re-importing preserves the new field.
-6. Keep backwards compatibility: a v1 backup must still import into a v2 app without data loss.
+4. Make your change and run all checks locally before opening a PR:
+   ```bash
+   npm run typecheck   # tsc --noEmit
+   npm test            # Vitest unit & SQLite integration tests
+   npm run build       # production build into dist/
+   npm run test:e2e    # Playwright Chromium E2E (set SKIP_E2E_BUILD=1 to skip rebuild)
+   ```
+5. Commit with clear conventional prefixes (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `test:`) and open a pull request into `main`.
 
-### Adding a new setting
+GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, and the Chromium E2E suite on every PR and push to `main`. Pushes to `main` also deploy Cloudflare (via Git integration) and GitHub Pages (`.github/workflows/deploy-pages.yml`).
 
-1. Add the field and default to `JournalSettings` in `types.ts` and `DEFAULT_JOURNAL_SETTINGS` in `db.ts`.
-2. Add any validation/clamping in `sanitizeSettings()` (never trust values read from an imported file blindly — validate booleans, numbers, and enums there).
-3. Because `saveSettings` writes every key in `Object.entries(next)` to the `settings` table as JSON, persistence and export/import automatically include your new setting once `sanitizeSettings` allows it.
-4. Add UI controls in `SettingsPage.tsx`.
+## Module map
 
-### Styling conventions
+### `src/lib` — domain & data layer
 
-- Never hard-code hex colors for component surfaces inside page components — use CSS tokens (`var(--bg-elevated)`, `var(--text-secondary)`, `var(--accent-soft)`, `var(--border)`).
-- All theme variations are driven from `src/styles/tokens.css` through `<html data-theme="light|dark" data-accent="forest|clay|indigo|plum" data-font-size="small|medium|large">`.
-- Typography roles:
-  - `--font-display` (`Inter` sans-serif): headlines, wordmark, page titles, year numbers, and big KPI numbers — clean, modern, and understated (no ornate italics).
-  - `--font-serif` (`Newsreader`): journal entry text, prompts — writing should feel like a book.
-  - `--font-sans` (`Inter`): UI controls, labels, navigation.
-  - `--font-mono` (`JetBrains Mono`): week badges (`W53`), dates in metadata, code.
+| File | Responsibility | Notable exports |
+| --- | --- | --- |
+| `types.ts` | Shared types and theme list | `JournalEntry`, `JournalSettings`, `AppearanceSettings`, `ACCENT_THEMES`, `AccentColor`, `SpanPreset`, `BackupManifest` |
+| `date.ts` | Local-timezone-safe calendar math, ISO & simple weeks, spans | `todayKey`, `toDateKey`, `parseDateKey`, `isValidDateKey`, `addDays`, `diffDays`, `getISOWeek`, `getSimpleWeek`, `getWeekInfo`, `getYearProgress`, `computeSpan`, `getPerspectiveAnchor`, `makeDateKey` |
+| `stats.ts` | Pure statistics over entry arrays | `calculateStreaks`, `buildHeatmap`, `computeSpanProgress`, `computeYearBreakdown`, `computeMoodDistribution`, `computeWeekdayRhythm`, `computeTagFrequency`, `countWords`, `totalWords` |
+| `search.ts` | Fuzzy search and edit distance | `fuzzySearchEntries`, `editDistanceBounded`, `maxTypoDistance` |
+| `prompts.ts` | 366 curated `MM-DD` questions and custom rotation | `DAILY_PROMPTS`, `getPromptForDate` |
+| `schema.ts` | SQLite DDL, schema/app version, migrations | `SCHEMA_SQL`, `CURRENT_SCHEMA_VERSION`, `APP_VERSION`, `APP_ID`, `applyMigrations` |
+| `sql.ts` | Singleton `sql.js` WASM loader | `getSqlJs()` |
+| `db.ts` | `JournalDatabase` wrapper around a `sql.js` `Database` | `JournalDatabase`, `DEFAULT_JOURNAL_SETTINGS`, `sanitizeSettings`, `normalizeTags`, `createId`, `EntryInput` |
+| `storage.ts` | IndexedDB wrapper (`state` + `snapshots` stores) | `loadDatabaseBytes`, `saveDatabaseBytes`, `saveSnapshot`, `listSnapshots`, `getSnapshot`, `deleteSnapshot`, `clearAllLocalData`, `MAX_SNAPSHOTS` |
+| `crypto.ts` | WebCrypto encryption and hashing | `encryptBytes`, `decryptBytes`, `sha256Hex`, `PBKDF2_ITERATIONS` |
+| `backup.ts` | `.zip` create/read/preview, JSON & Markdown serialization, download helper | `createBackupZip`, `readBackupArchive`, `previewBackupArchive`, `peekBackupEncryption`, `createJsonBackup`, `parseJsonBackup`, `createMarkdownArchive`, `downloadBlob` |
+| `backupReminder.ts` | Last-backup tracking and reminder rule | `computeBackupReminder`, `recordBackupCompleted`, `formatLastBackupLabel`, `getLastBackupAtMs` |
+| `installPrompt.ts` | PWA install prompt handling | `initPwaListeners`, `subscribeInstallPrompt`, `canPromptInstall`, `promptInstall`, `isRunningStandalone` |
+| `sampleData.ts` | Sample journal generator (`fyb-sample-` IDs) | `buildSampleEntries`, `isSampleEntry`, `isSampleDataPresent` |
+| `urls.ts` | Domain and cross-host URL helpers | `appTarget`, `appHref`, `homeTarget`, `docsTarget`, `docsHref`, `isAppSubdomain`, `MAIN_ORIGIN`, `GITHUB_URL` |
+| `shortcuts.ts` | Keyboard shortcut metadata (single source) | `SHORTCUT_GROUPS` |
+| `hooks.ts` | Cross-host navigation hook | `useOpenLogDate`, `escapeRegExp` |
 
-## Testing strategy
+### `src/context`
 
-- **Unit tests (`tests/*.test.ts` with Vitest):**
-  - `date.test.ts` — local date round-trips, DST-safe day diffs, leap years, ISO week boundaries including 53-week years (2026, 2020), simple weeks with Monday/Sunday starts, all five `computeSpan` presets, Feb 29 fallback.
-  - `stats.test.ts` — streak grace rule (yesterday vs today), longest streak across gaps, exclusion of future notes from streaks, heatmap levels and ranges, span progress.
-  - `prompts.test.ts` — exactly 366 unique `MM-DD` IDs with Feb 29 present, same-date prompts identical across different years, custom prompt determinism.
-  - `db.test.ts` — SQLite CRUD, tag normalization, empty-content deletion semantics, merge newer-`updatedAt` conflict resolution, exact-duplicate skipping, multi-entry per date support, settings sanitization, non-SQLite file rejection, integrity validation.
-  - `backup.test.ts` — unencrypted `.zip` round-trip, password-encrypted `.zip` round-trip (correct password succeeds, wrong password fails cleanly), SHA-256 tamper detection, bare `.sqlite` file import, JSON round-trip, Markdown archive structure.
-- **Browser E2E (`tests/e2e.mjs`):** builds and previews the real production bundle, drives headless Chromium via `playwright-core` to test homepage composer → journal persistence across reload, Five-Year Log span presets, dark mode toggling, `.zip` export download, and DOCS rendering.
+- **`JournalContext.tsx`:** owns `JournalDatabase` instance (`dbRef`), React projection (`entries`, `entriesByDate`, `entriesByYear`, `settings`), serialized persistence queue, snapshots, import/export, sample data, and `BroadcastChannel` multi-tab sync.
+- **`ThemeContext.tsx`:** manages `AppearanceSettings`, applies `data-theme`, `data-accent`, `data-font-size` on `<html>`, updates `<meta name="theme-color">`, persists `fyb.appearance.v3`.
+- **`ToastContext.tsx`:** non-blocking notifications (`useToast()`).
+
+### `src/components`
+
+| Component | Role |
+| --- | --- |
+| `Logo.tsx` | `LogoMark` (rounded-cigar fountain pen without pocket clip on `--logo-tile-bg` tile), `LogoWordmark`, `ThemeToggle` |
+| `AppLink.tsx` | `SmartLink`, `AppLink`, `DocsLink`, `HomeLink` — domain-aware `<Link>` vs `<a>` |
+| `EntryEditor.tsx` | Entry editor: auto-sizing serif textarea, mood buttons, tags, prompt chip, `localStorage` drafts, keyboard save shortcuts |
+| `EntryCard.tsx` | Entry display with inline edit toggle, delete confirmation modal, tag links, optional highlight (`highlightQuery` / `highlightTerms`) |
+| `Heatmap.tsx` | GitHub-style heatmap grid with month labels, legend, and tooltip |
+| `Modal.tsx` | Accessible dialog: focus trap, Escape close, focus restore, scroll lock |
+| `TourOverlay.tsx` | 6-step single-spotlight tour (mounted fresh per session, `useLayoutEffect` measurement before paint, text hidden until measured, keyboard navigation) |
+| `ShortcutsModal.tsx` | `ShortcutsList` and `ShortcutsModal` rendering `SHORTCUT_GROUPS` |
+| `LogDatePicker.tsx` | Month/day/year popover for jumping to a date on the log |
+| `GithubIcon.tsx` | Inline GitHub SVG mark |
+
+### `src/pages` and styles
+
+- **`LandingPage.tsx`:** concise landing page with comparison-statement H1, interactive spread preview/first-line composer, live theme chips, timeline, short feature cards, privacy band, and shortcuts button.
+- **`DocsPage.tsx`:** loads `../../docs/*.md` via Vite `import.meta.glob(..., { query: '?raw', eager: true })`. H1 (`# …`) is used as sidebar title, files sort by numeric filename prefix, internal `./XX-slug.md` links are translated to `/docs/XX-slug`, GitHub callouts (`> [!NOTE]` etc.) and code copy buttons are styled.
+- **`src/pages/app/`:** `AppLayout` plus `FiveYearLogPage`, `CalendarPage`, `InsightsPage`, `MemoriesPage`, `SearchPage`, `SettingsPage`, `PrintReviewPage`. Inside the app shell, keep navigation self-contained (no external Docs or GitHub links).
+- **`src/styles/`:** `tokens.css` (theme variables), `base.css` (reset, buttons, forms, modals, kbd, shared preview cards), `landing.css`, `app.css` (including `@media print`), `docs.css`.
+
+## Engineering rules to follow
+
+These invariants keep Fiveyearsbook reliable — please preserve them in PRs:
+
+1. **Local calendar dates are `YYYY-MM-DD` strings in local time.** Never use `date.toISOString().slice(0, 10)` for a user's calendar day (shifts dates across timezones). Use `toDateKey` / `parseDateKey` / `addDays` / `diffDays` from `src/lib/date.ts`. Keep UTC timestamps only for audit fields (`createdAt`, `updatedAt`, `lastSavedAt`).
+2. **Persist only through `useJournal()` actions.** Components never open IndexedDB directly and never run raw SQL. If you add a bulk operation, add a method on `JournalDatabase` and expose a wrapped action in `JournalContext` so projection refresh, IndexedDB save, and multi-tab broadcast all run.
+3. **`sanitizeSettings` must not fight controlled inputs.** Do not `.trim()` strings or replace empty strings with defaults on every keystroke — that breaks typing spaces and clearing fields. Store valid-shaped raw values in `sanitizeSettings`; trim/fallback on `blur` in UI and at display time (`journalTitle.trim() || 'My Five-Year Journal'`).
+4. **No `dangerouslySetInnerHTML`.** Render entry text and highlights as React nodes. Keep `react-markdown` without raw HTML plugins.
+5. **Single sources of truth:**
+   - DOCS prose lives in `docs/*.md` (not duplicated in JSX).
+   - Keyboard shortcuts metadata lives in `src/lib/shortcuts.ts` (and must match actual handlers).
+   - Prompts live in `src/lib/prompts.ts` keyed by `MM-DD` (exactly 366 unique keys including `02-29` — tested).
+   - Accent themes list lives in `ACCENT_THEMES` in `src/lib/types.ts` with matching `tokens.css` blocks.
+6. **CSS tokens for surfaces and accents.** Use `var(--bg-elevated)`, `var(--text)`, `var(--accent-button-bg)`, etc., rather than hardcoded light-only colors inside components, so light, dark, and all six accents work. Brand logo cutouts use `var(--logo-tile-bg)`.
+7. **Keyboard handlers respect text fields.** Global shortcuts (`/`, `?`, `T`, `[`, `]`) must ignore keypresses when `document.activeElement` is an input, textarea, select, or contenteditable, and ignore Ctrl/Meta/Alt modifiers.
+8. **Stable accessible labels.** Prefer real button text and `aria-label` attributes; avoid removing or renaming labels used by E2E tests and assistive technology without updating tests.
+
+## Common contributor tasks
+
+### Add a database column / schema migration
+
+Schema versions are tracked with `PRAGMA user_version` (`CURRENT_SCHEMA_VERSION` in `src/lib/schema.ts`).
+
+1. Bump `CURRENT_SCHEMA_VERSION` (for example 1 → 2) and update `APP_VERSION` / `package.json` if appropriate.
+2. Add an incremental block in `applyMigrations(db)` and update `SCHEMA_SQL` so brand-new databases create the latest columns directly:
+   ```ts
+   if (version < 2) {
+     db.run('ALTER TABLE entries ADD COLUMN location TEXT;');
+   }
+   db.run(`PRAGMA user_version = ${CURRENT_SCHEMA_VERSION}`);
+   ```
+3. Thread the field through **every** entry path — missing one causes silent data loss on import/export:
+   - `src/lib/types.ts` (`JournalEntry`)
+   - `src/lib/db.ts`: `rowToEntry`, `EntryInput`, `saveEntry` (INSERT and `ON CONFLICT DO UPDATE` columns), `replaceAllData`, `mergeEntries` (both update and insert branches)
+   - `src/lib/backup.ts`: `createJsonBackup` (via entry objects), `parseJsonBackup`, and `createMarkdownArchive` if human-readable too
+4. Add tests in `tests/db.test.ts`:
+   - Fresh database has `user_version` = 2 and round-trips the field.
+   - A v1 binary (built without the new column, then migrated via `fromBytes`) upgrades without losing rows.
+   - `replaceAllData` and `mergeEntries` preserve the field.
+
+### Add a journal setting
+
+1. Add to `JournalSettings` in `src/lib/types.ts` and `DEFAULT_JOURNAL_SETTINGS` in `src/lib/db.ts`.
+2. Add validation in `sanitizeSettings` (allowing partial user input as described above).
+3. Add UI controls in `src/pages/app/SettingsPage.tsx` using `updateSettings({ field: value })`.
+4. Persistence and `.zip` export/import pick it up automatically because `saveSettings` iterates keys of `sanitizeSettings` output.
+
+### Change keyboard shortcuts
+
+1. Update `src/lib/shortcuts.ts` (`SHORTCUT_GROUPS`).
+2. Add/adjust the handler (in `AppLayout.tsx` for global shortcuts or `FiveYearLogPage.tsx` for log shortcuts), respecting the focus and modifier guards above.
+3. Add or update an E2E assertion in `tests/e2e.mjs`.
+
+### Update logo or app icons
+
+- Edit SVG geometry in `src/components/Logo.tsx`, `public/favicon.svg`, and `penInner()` in `scripts/generate-icons.mjs` (keep them identical).
+- Run `node scripts/generate-icons.mjs` and `npm run screenshots` so PNG icons and README images stay current.
+
+## Testing approach
+
+### Vitest (`tests/*.test.ts`)
+
+Configured in `vitest.config.ts` with `environment: 'node'` (Node 20+ supplies `crypto.subtle` natively). `src/lib/sql.ts` detects Node and resolves `sql-wasm.wasm` from `node_modules`, so tests run the **real SQLite engine** in-process with no browser required.
+
+Existing suites:
+
+| Test file | Covers |
+| --- | --- |
+| `date.test.ts` | Local dates, leap years, DST-safe diffs, ISO W53 years, simple weeks, spans, NYE perspective anchor |
+| `stats.test.ts` | Streaks & grace rule, future-note exclusion, heatmap buckets, span progress, tags & words |
+| `search.test.ts` | Typo/transposition matches, phrase ranking, AND semantics, `journalTitle` raw-preservation |
+| `prompts.test.ts` | Exactly 366 unique `MM-DD` keys, yearly recurrence, custom rotation, off mode |
+| `db.test.ts` | CRUD, empty-content deletion, validation, foreign/non-SQLite rejection, merge conflict & dedupe rules, replace, tag & setting sanitization |
+| `backup.test.ts` | Plain zip round-trip, encrypted round-trip & wrong-password rejection, SHA-256 tamper detection, bare `.sqlite`, JSON, Markdown |
+| `backupReminder.test.ts` | 14-day interval and minimum entry thresholds |
+| `urls.test.ts` | Routing targets on root domain, `app.` subdomain, localhost, `www` |
+
+### Playwright E2E (`tests/e2e.mjs`)
+
+- Builds production bundle (unless `SKIP_E2E_BUILD=1`), starts `vite preview` on port `4179`, and launches Chromium (`/usr/bin/chromium` when present, else Playwright's bundled browser).
+- Tests real browser behavior end to end: IndexedDB persistence across reload, future notes, span presets, theme persistence, sample data cleanup, `.zip` export verified with `sqlite3` CLI, encrypted erase/restore with wrong-password check, subdomain routing via `app.localhost` (`--host-resolver-rules` maps it to 127.0.0.1), DOCS navigation, mobile layout/no-horizontal-overflow, tour sync, fuzzy search, journal rename with spaces, and offline reload + offline entry saving with `context.setOffline(true)`.
+
+**Tips for reliable E2E tests:**
+
+- Prefer explicit state waits over fixed sleeps — for example wait for `.save-pill` to contain `Saved locally` before reloading, or wait for specific heading text/visibility rather than assuming render timing.
+- Keep offline service-worker tests in a fresh isolated `browser.newContext()` so Cache Storage state is clean and matches the build.
+- Clean up `localStorage` side effects (custom names, theme choices) if later sections assert on defaults.
+
+## Licensing & brand note
+
+Code is MIT licensed. The Fiveyearsbook name and pen logo are project identity marks — forks are welcome to use the code, but please give a modified fork a distinct name/branding so users aren't confused about where their journal data comes from.

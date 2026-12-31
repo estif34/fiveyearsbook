@@ -1,116 +1,111 @@
 # Insights & statistics
 
-Fiveyearsbook includes reflection analytics designed to encourage a long-term habit without turning journaling into a stressful scoreboard.
-
-All statistics functions live in `src/lib/stats.ts` and `src/lib/date.ts` as **pure functions** — they take plain entry arrays and date strings and return numbers, which makes them fast and thoroughly unit-tested.
+Analytics live on the **Insights** page (and partly on **Calendar** and in the sidebar streak card). All calculations are pure functions in `src/lib/stats.ts` and `src/lib/date.ts`, unit-tested in `tests/stats.test.ts` and `tests/date.test.ts`.
 
 ## Streaks
 
 Computed by `calculateStreaks(entries, today)`:
 
-- Only entries with **non-empty trimmed content** and a date **`<= today`** count.
-- **Future notes never count toward a streak** and never break one.
-- Multiple entries on the same calendar day count as **one written day** (day-level deduplication).
-- `totalDaysWritten` is the count of distinct past/today dates with an entry.
-- `totalEntries` (shown as "Total entries" on Insights) counts non-empty entries dated today or earlier — consistent with streak logic. Future notes are counted separately in **Past & future → Future notes**.
+- Only non-empty entries dated **today or earlier** (`date <= today`) are included.
+- Multiple entries on the same calendar date count as **one written day**.
+- Future notes never increase or break streaks.
 
-### Current streak grace rule
+**Outputs:**
 
-Let `D` be the set of dates you have written on.
+| Field | Meaning |
+| --- | --- |
+| `currentStreak` | Consecutive written days ending today — or ending yesterday if today has not been written yet (`writtenToday` is `false`). |
+| `longestStreak` | Longest run of consecutive calendar dates anywhere in `date <= today`. |
+| `totalDaysWritten` | Number of distinct written dates `<= today`. |
+| `totalEntries` | Number of non-empty entries dated `<= today` (consistent with streak scope). |
+| `writtenToday` | Whether today already has a non-empty entry. |
+| `lastEntryDate` | Latest written date `<= today` (or `null`). |
 
-- If `today ∈ D`, `currentStreak` counts consecutive days backwards from `today`.
-- If `today ∉ D`, the streak is not punished prematurely in the morning — it counts consecutive days backwards from **yesterday** (`today - 1 day`), and the UI shows whether today's entry is still pending (`writtenToday`).
+**Morning grace rule:** if you wrote yesterday but haven't written today yet, your current streak still shows yesterday's run rather than dropping to 0 in the morning. UI text switches between *Written today*, *Write today to extend*, and *Write today to start*.
 
-In other words: waking up with an 18-day streak shows **18 days**, plus *"Write today to keep it going"* — rather than telling you your streak is zero before breakfast.
+## Year progress
 
-### Longest streak
-
-`longestStreak` is the maximum run of consecutive calendar dates found by scanning the sorted set of unique written dates `<= today` and checking `diffDays(current, previous) === 1`. Date differences are computed in UTC midnight space so daylight-saving 23-hour or 25-hour days never break day arithmetic.
-
-## How far the year has gone
-
-Computed by `getYearProgress(year, now)`:
+`getYearProgress(year, now)` computes the fraction of the calendar year elapsed using exact millisecond timestamps from local Jan 1 00:00 to next Jan 1 00:00:
 
 ```
-percent = clamp(now - Jan 1 00:00 of year, 0, totalYearMs) / totalYearMs × 100
+percent = (now - yearStart) / (nextYearStart - yearStart) × 100
 ```
 
-- Reported to **two decimals** on the homepage live counter (for example `99.93%` on the evening of December 31) and **one decimal** on Insights (`99.9%`).
-- Uses exact milliseconds elapsed in the year, so leap years (31,536,000 vs 31,622,400 seconds) are exact.
-- Also reports:
-  - `daysInYear` (365 or 366)
-  - `dayOfYear` (1-based calendar day of the year)
-  - `remainingDays` (full calendar days remaining **after today**)
+- Returns `percent` (rounded to two decimals), `daysInYear` (365 or 366), `dayOfYear` (1-based), `elapsedDays` (completed days), and `remainingDays` (full calendar days remaining after today).
+- Displayed to one decimal on Insights KPI cards (`XX.X%`) with a progress bar, and capped below `100%` until the year has actually finished.
 
-## Week numbers: W1, W33, W52, W53
+## Week numbering (`W1`–`W53`)
 
-Fiveyearsbook shows week badges everywhere as `W1` … `W53` (`week.label` from `getWeekInfo()`). You can switch the convention in **Settings → Week numbering (W1–W53)**.
+Selectable in **Settings → Week numbering (`weekConvention`)** and displayed via `getWeekInfo()` as `W1`…`W53`.
 
-### 1. ISO-8601 weeks (default)
+### ISO-8601 (default)
 
-`getISOWeek(key)` implements the international ISO-8601 standard:
+`getISOWeek()` follows ISO-8601:
 
 - Weeks start on **Monday**.
-- **Week 1** is the week containing the **first Thursday** of the year (equivalently, the week containing January 4).
-- Years therefore contain **52 or 53 weeks**. A year has 53 ISO weeks when January 1 falls on a Thursday, or on a Wednesday in a leap year.
-- Dates in early January can belong to the last ISO week of the previous year (for example January 1 can be `W52` or `W53`), and late December can belong to `W1` of the next ISO year.
+- **Week 1** is the week containing the year's first Thursday (equivalently containing January 4).
+- A year has **52 or 53** weeks. It has 53 weeks when January 1 falls on Thursday, or on Wednesday in a leap year.
+- Dates near year boundaries can belong to the adjacent ISO week-year (for example January 1, 2027 belongs to `W53` of ISO year 2026). Return value includes `week`, `weeksInYear`, and `isoYear`.
 
-For example, **2026 starts on a Thursday**, so 2026 genuinely has **53 ISO weeks** — December 31, 2026 displays `W53` (`Week 53 of 53 ISO weeks in 2026`). This directly answers why you sometimes see `W53` and sometimes `W52`.
+### Simple calendar weeks
 
-### 2. Simple calendar weeks
+`getSimpleWeek()` always counts `W1` starting on **January 1**:
 
-`getSimpleWeek(key, weekStart)` never shifts dates across year boundaries:
+```
+week = floor((dayOfYear - 1 + startOffset) / 7) + 1
+```
 
-- `W1` always begins on **January 1** of that calendar year.
-- Partial first weeks are aligned so the first full week column respects your **Week starts on** preference (Monday or Sunday).
-- `week = floor((dayOfYear - 1 + startOffset) / 7) + 1`, where `startOffset` is the weekday offset of January 1 relative to your week start.
-- A simple week count is always 52 or 53 (`W53` appears when Jan 1 lands late enough in the week that a 53rd partial week starts before Dec 31).
+where `startOffset` is the weekday offset of January 1 relative to your configured week-start day (Monday or Sunday). Result can be 52 or 53 weeks.
 
 ## Five-year span progress
 
-`computeSpanProgress(startYear, entries, today)` measures where you are inside a five-year book (`startYear` through `startYear + 4`):
+`computeSpanProgress(startYear, entries, today)` evaluates the span `startYear` to `startYear + 4`:
 
-- `status`: `upcoming`, `active`, or `completed`.
-- `activeYearOfFive`: 1–5 when active (which year of the five you are in), 0 when upcoming, 5 when completed.
-- `percent`: percentage of total days in the five-year span (`1,826` days across 5 years because a five-year span almost always contains a leap day) elapsed through today, rounded to one decimal.
-- `daysWrittenInSpan`: distinct dates with non-empty entries inside `[startYear-01-01, endYear-12-31]` — note this **does** count future notes if you wrote into future years of the span, since it measures span coverage rather than streak.
+- `status`: `upcoming` (today before `startYear-01-01`), `active`, or `completed` (today after `endYear-12-31`).
+- `activeYearOfFive`: 1–5 when active (0 upcoming, 5 completed).
+- `percent`: percentage of the span's days elapsed through today (five-year spans usually contain a leap day, so total span length is typically 1,826 days), rounded to one decimal.
+- `daysWrittenInSpan`: distinct dates with non-empty entries anywhere inside `[startYear-01-01, endYear-12-31]`. Unlike streaks, this coverage metric includes future notes written into future years of the span.
 
-On **Insights**, the five-segment bar shows each calendar year of your span as its own segment, with past years filled 100%, the current year partially filled according to year progress, and future years unfilled.
+The Insights span card shows a **5-segment bar** where each segment's fill is the percentage of that specific calendar year elapsed (`getYearProgress(year).percent`), so past years are full, the current year partially filled, and future years empty.
 
 ## Heatmaps
 
-The `Heatmap` component (`src/components/Heatmap.tsx`) renders a GitHub-style grid of weeks as columns and weekdays as rows, with month labels placed at the first in-range column of each month.
+`buildHeatmap()` in `src/lib/stats.ts` builds columns of 7-day weeks starting on your configured week-start day.
 
-### Time windows
+**Available windows:**
 
-Available on both **Calendar** and **Insights** pages:
+- **Calendar year** (`YYYY-01-01` to `YYYY-12-31`, switchable by year with arrows)
+- **Last 6 months** (`today − 181 days` through `today`)
+- **Last 12 months** (`today − 364 days` through `today`)
 
-- **Calendar year** (`YYYY-01-01` to `YYYY-12-31`) with previous/next year arrows.
-- **Last 6 months** (`today − 181 days` through `today`, 182 days total).
-- **Last 12 months** (`today − 364 days` through `today`, 365 days total).
-
-Columns start on your configured week-start day (Monday or Sunday), with leading days from before the range rendered blank so the grid lines up cleanly.
+Leading days before `startDate` are rendered transparent (not part of range). Days after `today` are marked `isFuture` and dimmed.
 
 ### Intensity levels
 
-You can switch heatmap coloring between **Entries** and **Words** (saved as `heatmapMetric` in settings):
+Switchable between **Entries** and **Words** (`heatmapMetric` setting):
 
-| Level | Color intensity | By entries (`activity`) | By words (`words`) |
+| Level | Accent mix over `--grid-empty` | By entries (`activity`) | By words (`words`) |
 | --- | --- | --- | --- |
-| 0 | Empty (`--grid-empty`) | No entry | No entry |
-| 1 | 38% accent mix | 1 entry on that day | 1–49 words |
-| 2 | 62% accent mix | 2 entries | 50–149 words |
-| 3 | 84% accent mix | 3 entries | 150–299 words |
-| 4 | Full accent color | 4 or more entries | 300+ words |
+| 0 | Empty (`--grid-empty`) | 0 entries | 0 entries |
+| 1 | 38% | 1 entry | 1–49 words |
+| 2 | 62% | 2 entries | 50–149 words |
+| 3 | 84% | 3 entries | 150–299 words |
+| 4 | 100% (`--accent`) | 4+ entries | 300+ words |
 
-Colors use CSS `color-mix(in srgb, var(--accent) …, var(--grid-empty))`, so switching between Teal (default), Indigo, Forest, Plum, Burgundy, Ink — or between light and dark mode — automatically restyles every cell harmoniously.
+Colors use CSS `color-mix()`, so every accent theme and light/dark mode recolors heatmaps automatically. Hover or focus shows a tooltip with date, entry count, words, and ISO week; clicking an in-range non-future cell opens that date on the Five-Year Log.
 
-Hovering or focusing any cell shows a tooltip with the full date, entry count, word count, and ISO week number. Clicking an in-range past or today cell opens that exact date on the Five-Year Log.
+## Other stats on Insights
 
-## Other analytics on Insights
+- **Writing across years:** days written and words per year (scope toggle: **5-year span** or **All years**).
+- **Totals:** total entries (`<= today`), total words, and average words per written day. `countWords` trims and splits on Unicode whitespace.
+- **Weekday rhythm:** entries per weekday (ordered according to `weekStart`).
+- **Mood distribution:** optional 1–5 mood ratings from entries: **Heavy** (1), **Low** (2), **Okay** (3), **Good** (4), **Bright** (5).
+- **Recurring themes & tags:** top 14 normalized tags with counts, linking to pre-filtered Search.
 
-- **Year breakdowns:** per-year days written, entries, and word counts, switchable between **5-year span** and **All years**.
-- **Total statistics:** total entries, total words (`countWords` splits on Unicode whitespace after trimming), average words per written day.
-- **Weekday rhythm:** bar chart of which days of the week you write on most (ordered by your week-start preference).
-- **Mood distribution:** optional 1–5 mood dots in the editor — **Heavy** (slate), **Low** (muted blue), **Okay** (ochre), **Good** (sage), **Bright** (terracotta) — with proportions across all moods you have recorded.
-- **Recurring themes & tags:** your top 14 tags with counts, each linking directly to a pre-filtered Search view.
+## Backup reminders (related consistency signal)
+
+Not part of streaks, but part of Settings and the top bar: `computeBackupReminder()` in `src/lib/backupReminder.ts` suggests a `.zip` backup only when the journal has entries and either no `.zip` has been exported from that browser (once at least 5 entries exist) or at least 14 days have passed since `fyb.lastBackupAt`. Details in [Backups & data](./05-backups-and-data.md).
+
+## Print / Save as PDF
+
+`/app/print` (`/print` on an app subdomain) renders clean book pages via `PrintReviewPage.tsx` for **one year**, **five-year span**, or **all years**, with date, weekday, week badge, prompt, mood, and tags. `@media print` styles hide all app navigation and chrome so browser *Print → Save as PDF* produces clean pages.

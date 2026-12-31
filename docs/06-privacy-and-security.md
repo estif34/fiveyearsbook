@@ -1,87 +1,96 @@
 # Privacy & security
 
-You asked an insightful question when proposing SQLite `.zip` exports: *"It feels secure. I don't know how secure it is."*
+## Portability vs confidentiality
 
-That instinct is worth unpacking honestly. SQLite `.zip` gives you **portability and verifiability** — it feels secure because your memories live in a solid, self-contained file you can hold. Whether your data is **confidential** (nobody else can read it) depends on **where you keep that file** and whether you **encrypt it with a password**.
+A SQLite `.zip` backup gives you **portability and integrity** — a self-contained, standard database file you own and can verify with `PRAGMA integrity_check` and SHA-256 checksums. It does **not** by itself make backups confidential: an unencrypted `.sqlite` file can be read by anyone who opens it.
 
-This chapter explains the exact security model, what protects you, and what does not.
+Confidentiality comes from two separate mechanisms in Fiveyearsbook:
 
----
+1. **Local-first storage** — entries stay in your browser on your device and are never uploaded to a server.
+2. **Optional password encryption** — exported `.zip` backups can be encrypted with AES-256-GCM so the file is unreadable without your password.
 
-## 1. Local-first privacy (zero server database)
+## Local-first threat model
 
-Fiveyearsbook runs entirely in your browser. There is no API server, no cloud database, no authentication service, and no analytics or ad tracking.
+**Protected by architecture:**
+- No Fiveyearsbook server, cloud database, account system, or analytics collects entries. There is no network endpoint that receives your journal text.
+- Application code, Markdown rendering, and SQLite execution all run locally in the browser tab.
 
-- Your live journal is a SQLite database in memory, persisted to your browser's **IndexedDB** under database name `fiveyearsbook-storage`.
-- Whoever controls your browser profile on that computer can open DevTools and read IndexedDB — **local-first is privacy from cloud breaches and the app maker, not from someone sitting at your unlocked computer**.
-- On a shared family computer, use your operating system's separate user accounts and screen lock. Any local-first app (password managers excepted) has this property.
-- Private/incognito browser windows typically wipe IndexedDB when all private windows close. Do not use a private window for your real journal.
+**Not protected against:**
+- Someone with access to your unlocked computer or OS user profile — anyone who can open your browser profile can read IndexedDB or localStorage data.
+- Browser extensions with broad page permissions on this origin. Keep extensions minimal for sensitive use.
+- Clearing browser site data, resetting the browser, or losing the device without exported backups (data-loss risk rather than confidentiality risk).
 
-## 2. Encryption on exported backups
+**Browser and environment requirements:**
+- Use a **normal (non-private/incognito) browser window** — private windows delete IndexedDB on close.
+- Serve over **HTTPS** (or `localhost`) in production — required by browsers for Web Crypto (`crypto.subtle`), service workers, and offline PWA features.
 
-When you enter a password in **Settings → Export → SQLite .zip**, Fiveyearsbook encrypts the **entire SQLite database file** before it is put inside the `.zip` (`src/lib/crypto.ts`).
+## Backup encryption
 
-### Exact cryptography parameters
+Implemented in `src/lib/crypto.ts` using Web Crypto (`crypto.subtle`), entirely in the browser.
 
-| Step | Detail |
+| Parameter | Value |
 | --- | --- |
-| Key derivation function | **PBKDF2 with HMAC-SHA-256** |
-| Iterations | **310,000** (aligned with OWASP guidance for PBKDF2-SHA256 at time of writing) |
-| Salt | **16 bytes (128 bits)** from `crypto.getRandomValues` — freshly generated for **every single export**, even with the same password |
-| Cipher | **AES-256-GCM** (256-bit key, authenticated encryption with 128-bit authentication tag) |
-| IV / nonce | **12 bytes (96 bits)** from `crypto.getRandomValues` — fresh per export |
-| Encoding in manifest | Salt and IV stored as Base64 strings in `manifest.json` → `cipher.saltB64` and `cipher.ivB64` |
+| Key derivation | **PBKDF2-HMAC-SHA-256** |
+| Iterations | **310,000** |
+| Salt | **16 bytes (128 bits)** from `crypto.getRandomValues` — fresh on every export |
+| Cipher | **AES-256-GCM** (256-bit key, 128-bit authentication tag) |
+| IV / nonce | **12 bytes (96 bits)** from `crypto.getRandomValues` — fresh on every export |
+| Password minimum | 4 characters enforced by the UI (8+ recommended; 12+ passphrase recommended for real confidentiality) |
 
-### Why AES-GCM + checksums are strong together
+### Integrity and tamper detection
 
-1. **AES-GCM is authenticated encryption.** Decrypting with the wrong password (or with a ciphertext byte modified by even 1 bit) causes WebCrypto to reject with an authentication failure — never garbage plaintext. Fiveyearsbook turns that into a clear message: *"Incorrect password or damaged encrypted backup."*
-2. **The checksum verifies identity after decryption.** `manifest.json` also stores the SHA-256 of the original plaintext SQLite database. After decryption succeeds, Fiveyearsbook hashes the decrypted bytes and verifies they match. That catches truncated files or manifest mismatches.
-3. **Before decryption, nothing inside `.enc` leaks your content.** File size and entry date-range metadata in `manifest.json` (`entryCount`, `dateRange`) are visible to someone holding the zip even when encrypted. If you consider entry count or year range sensitive, know that those summary fields are in plaintext in the manifest.
+1. **GCM authentication tag:** decrypting with a wrong password or modified ciphertext fails cryptographic authentication before returning any plaintext.
+2. **SHA-256 checksum:** after decryption, the plaintext SQLite file is hashed and compared with `manifest.files.checksumSha256`. Mismatch aborts import with a checksum error.
+3. **Isolated open:** decrypted bytes are opened in an isolated temporary SQLite database and checked with `PRAGMA integrity_check` and `meta.app` identity before anything is imported.
+
+**What is visible in an encrypted zip:** `manifest.json` and `README.txt` sit outside encryption. `manifest.json` exposes format metadata and `entryCount`/`dateRange` summary fields, and file size is visible — but no entry text or SQLite pages. `README.txt` is fixed generic text.
 
 > [!CAUTION]
-> **Passwords are unrecoverable.** There is no password reset email because there are no accounts and we never see your password. If you forget the password to an encrypted `.zip` backup, neither you nor Fiveyearsbook can decrypt that file. Keep a password manager entry or a written note stored safely.
+> **Passwords cannot be recovered.** There are no accounts and no recovery key escrow. If you lose the password to an encrypted backup, that backup cannot be decrypted by anyone. Store the password in a password manager.
 
-## 3. In-app rendering & XSS protection
+## Client-side rendering safety
 
-Diary entries are deeply personal text, and backups can come from other people. Fiveyearsbook prevents cross-site scripting (XSS) by construction:
+Journal text is untrusted input (and imports can come from files shared by others). Fiveyearsbook avoids XSS by design:
 
-- **React escapes all entry content by default.** `<script>` or `<img onerror=…>` typed into a journal entry renders as harmless literal characters, never executable HTML.
-- **Zero `dangerouslySetInnerHTML`** is used anywhere in the codebase — including search highlighting (search terms are split and wrapped in React `<mark>` elements, never interpolated into HTML strings).
-- **DOCS Markdown rendering uses `react-markdown` without `rehype-raw`.** Raw HTML inside `.md` documents is ignored rather than executed. External links in documentation open with `rel="noreferrer"` to prevent reverse-tabnabbing.
+- **Zero `dangerouslySetInnerHTML`** anywhere in the app. Entry content, prompts, and search highlights render as React text nodes (highlighting wraps matched text in `<mark>` elements via `String.split` on escaped regex patterns, never HTML strings).
+- **DOCS Markdown** renders via `react-markdown` + `remark-gfm` without `rehype-raw`, so raw HTML embedded in Markdown is not executed. External documentation links use `target="_blank" rel="noreferrer"`.
 
-## 4. Availability & durability (protecting against loss)
+## Service worker & caching safety
 
-Security also means your data is still there tomorrow. Fiveyearsbook layers four safeguards:
+The offline service worker (`sw.js` generated by `vite.pwa.ts`) is **local-only**:
 
-| Layer | What it protects against | What it does not protect against |
+- Caches static app assets (`index.html`, JS/CSS bundles, `sql-wasm.wasm`, icons) and Google Fonts.
+- Never transmits application data anywhere, and never intercepts or uploads non-GET requests.
+- Only registers in production builds over HTTPS / localhost, and is scoped to `BASE_URL` (`/` on custom domains, `/fiveyearsbook/` on GitHub Pages).
+- Cache names are versioned per build; old shell caches are deleted on `activate`. New builds never force-reload an open editing session.
+
+## Data durability safeguards
+
+| Mechanism | Where | What it protects against |
 | --- | --- | --- |
-| **Debounced autosave + pagehide flush** | Browser crashes mid-session; closing laptop immediately after writing | Device loss or disk failure before save |
-| **localStorage drafts for open editors** | Closing a tab before pressing Save on a half-written new entry | Clearing site data |
-| **Cross-tab `BroadcastChannel` sync** | Overwriting a newer save from a second open tab | Simultaneous conflicting edits on two different devices |
-| **20 rolling IndexedDB snapshots** | Bad merges, mistaken Replace imports, accidental erases | Clearing browser storage, device theft, SSD failure |
+| Serialized persistence queue | `JournalContext.tsx` | Concurrent writes racing out of order during rapid typing |
+| Flush on `visibilitychange` (`hidden`) and `pagehide` | `JournalContext.tsx` | Losing last edits when closing/switching tabs |
+| Editor `localStorage` drafts (`fyb.draft.*`) | `EntryEditor.tsx` | Losing unsaved new text when accidentally closing a tab |
+| Cross-tab `BroadcastChannel` (`fiveyearsbook-sync-v1`) | `JournalContext.tsx` | One tab overwriting another tab's newer save |
+| Rolling IndexedDB snapshots (20 max) | `storage.ts` | Bad merges, replace imports, accidental erases |
+| **Exported `.zip` backups** | **External storage you choose** | **Device loss, storage wipe, browser data clearing** |
 
-Because snapshots and live data live on the same machine, **offline `.zip` backups are essential**.
+## localStorage keys on this origin
 
-### Recommended 3-2-1 backup habit for a diary
+For reference when auditing or debugging a browser profile:
 
-The classic 3-2-1 rule works beautifully for journals:
+| Key | Purpose |
+| --- | --- |
+| `fyb.appearance.v3` | Theme mode (`light`/`dark`/`system`), accent (`teal` default), entry font size |
+| `fyb.logLayout.v1` | Five-Year Log layout (`stack` default or `columns`) |
+| `fyb.draft.*` | Unsaved editor text, mood, tags, prompt draft |
+| `fyb.onboarding.v1` | Marks the first-visit welcome card as seen/done |
+| `fyb.lastBackupAt` | Epoch ms of last exported `.zip` backup |
 
-1. **3 copies** of your data: live journal in the browser + two exported `.zip` backups.
-2. **2 different kinds of storage**: for example your laptop SSD and an external USB drive (or two different cloud drives).
-3. **1 copy off-site**: a different physical location or a reputable cloud storage account — **password-encrypted**.
+## Recommended backup practice (3-2-1)
 
-A practical monthly ritual:
+1. **Three copies:** live journal on your device plus two exported `.zip` backups.
+2. **Two storage types:** for example your computer plus an external USB drive or a cloud storage account.
+3. **One off-site:** a copy outside your home/office (or a trusted cloud provider). **Use a password on those backups.**
 
-1. Open **Settings → Backups**.
-2. Enter a strong passphrase you store in a password manager (8+ characters minimum enforced; 12–20 characters strongly recommended).
-3. Download the encrypted `.zip` to an external drive and/or your cloud folder of choice.
-4. Keep previous months' backups instead of overwriting the only copy — an older backup protects you from ransomware and from discovering a mistake weeks later.
-
-## 5. Verifying our claims yourself
-
-Because Fiveyearsbook is open source (MIT), you do not have to take any of this on faith:
-
-- **Inspect network traffic:** open browser DevTools → **Network**, reload Fiveyearsbook, and write an entry. You will see zero requests carrying your journal text (only static assets on first load).
-- **Read the persistence code:** `src/lib/storage.ts` writes to IndexedDB; `src/lib/backup.ts` builds `.zip` files locally with `fflate`; `src/lib/crypto.ts` calls only `crypto.subtle` locally.
-- **Run offline after first load:** once `dist/` assets (and `sql-wasm.wasm`) are cached or served locally, the application works entirely offline. Font fallbacks (Georgia, system sans, monospace) also apply automatically if Google Fonts is unreachable.
-- **Verify your exported database:** unzip and run `sqlite3 fiveyearsbook.sqlite "PRAGMA integrity_check;"` yourself (see [Backups & data](05-backups-and-data.md)).
+Keep older monthly backups rather than overwriting a single file each time.

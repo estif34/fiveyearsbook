@@ -1,96 +1,138 @@
 # Deployment
 
-Fiveyearsbook is a **static single-page application (SPA)** — a folder of HTML, CSS, JS, and one `.wasm` binary. You can host it on any static host, CDN, or your own Nginx/Caddy server.
+Fiveyearsbook is a static single-page application (`dist/` containing HTML, CSS, JS, WASM, icons, `manifest.webmanifest`, and `sw.js`) with client-side host detection for subdomains. It can be hosted on Cloudflare Workers Static Assets, Netlify, Vercel, Nginx, or GitHub Pages.
 
-## Target architecture
+> [!IMPORTANT]
+> HTTPS is required in production for Web Crypto (`crypto.subtle` — encrypted backups), service worker registration, and PWA offline caching. Always enable HTTPS on custom domains.
 
-We recommend this production layout:
+## Target host layout
 
-- `https://fiveyearsbook.com/` → **Landing page** (marketing homepage)
-- `https://fiveyearsbook.com/docs` → **DOCS** site
-- `https://app.fiveyearsbook.com/` → **Main application**, opening directly into the Five-Year Log
+Default domain layout (configurable via build env vars, below):
 
-Both hostnames serve the **exact same `dist/` build**. The app decides what to render from `window.location.hostname`:
+| URL | What it serves |
+| --- | --- |
+| `https://fiveyearsbook.com/` | Landing page |
+| `https://fiveyearsbook.com/docs` | DOCS site |
+| `https://fiveyearsbook.com/app` | App fallback URL on root domain (also works) |
+| `https://app.fiveyearsbook.com/` | Main application at `/` (`/calendar`, `/insights`, `/search`, `/settings`, etc.) |
 
-- Host starts with `app.` → router mounts the application at `/` (`/`, `/calendar`, `/insights`, `/memories`, `/search`, `/settings`). Visiting `/docs` on the app subdomain redirects to `https://fiveyearsbook.com/docs`.
-- Any other host → `/` is the landing page, `/app` is the application, `/docs` is DOCS.
+The same build is deployed to **both** hostnames. Client-side routing checks `hostname.startsWith('app.')`:
 
-This means `https://fiveyearsbook.com/app` **also works** as a fallback URL on the root domain.
+- On `app.*` subdomains, `/` renders `FiveYearLogPage` and app routes live at root; `/docs` redirects to the main domain's `/docs`.
+- On other hosts, `/` is landing, `/app` is app, `/docs` is DOCS.
 
-## 1. Build locally
+### Build-time environment variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `VITE_MAIN_DOMAIN` | `fiveyearsbook.com` | Canonical root domain for cross-domain links |
+| `VITE_APP_DOMAIN` | `app.<VITE_MAIN_DOMAIN>` | Canonical app subdomain for cross-domain links |
+| `VITE_BASE` | `/` | Vite base path (`/fiveyearsbook/` for GitHub Pages project sites) |
+
+`.env.example` documents these. Do not set `VITE_BASE` when deploying at a domain root.
+
+## Build output
 
 ```bash
 npm ci
 npm run build
 ```
 
-### Deploying to a domain other than `fiveyearsbook.com`
+Contents of `dist/`:
 
-Domain constants default to `fiveyearsbook.com` and `app.fiveyearsbook.com`, but you can override them at **build time** using environment variables:
+- `index.html` — entry HTML (pre-paint theme script + manifest/apple links with `%BASE_URL%` substituted)
+- `404.html` — identical SPA copy emitted by `vite.pwa.ts` for hosts using 404-page fallback
+- `assets/*.js`, `assets/*.css`, `assets/sql-wasm-*.wasm` — content-hashed bundles
+- `manifest.webmanifest`, `sw.js` — generated per build with correct `base` and precache URLs
+- `_headers`, `favicon.svg`, `icons/`, `apple-touch-icon.png`, `robots.txt`, `sitemap.xml`
 
-| Variable | Default | Purpose |
+`NODE_VERSION = 22` is recommended in host build settings (Vite 8 requires Node `^20.19` or `>=22.12`).
+
+## SPA fallback & config files in this repo
+
+| File | Host | How SPA routes work |
 | --- | --- | --- |
-| `VITE_MAIN_DOMAIN` | `fiveyearsbook.com` | Root domain hosting the landing page and `/docs` |
-| `VITE_APP_DOMAIN` | `app.<VITE_MAIN_DOMAIN>` | Subdomain hosting the main app |
+| `wrangler.jsonc` | Cloudflare Workers Static Assets (`wrangler deploy`) | `"assets": { "directory": "./dist", "not_found_handling": "single-page-application" }` — native SPA handling, **no `_redirects` file needed** |
+| `netlify.toml` | Netlify | `[[redirects]] from = "/*" to = "/index.html" status = 200` plus `NODE_VERSION = "22"` |
+| `vercel.json` | Vercel | Rewrite fallback to `/index.html` |
+| `dist/404.html` | GitHub Pages / static hosts with 404-page fallback | Serves SPA HTML for unknown paths (HTTP 404 status, client router renders correct page) |
+| `public/_headers` | Cloudflare & Netlify | Long-lived immutable caching on `/assets/*`; revalidation on `/index.html` and `/sw.js` |
 
-If you use another domain (say `myjournal.com`), set `VITE_MAIN_DOMAIN=myjournal.com` in your host's build environment. Even without it, `/app` on any domain works, and any host starting with `app.` automatically serves the app at `/`.
+> [!CAUTION]
+> Do not add a catch-all `public/_redirects` file (`/* /index.html 200`) to this repo. Cloudflare Workers Static Assets handles SPA fallback natively and rejects that rewrite rule during `wrangler deploy` validation as a redirect loop. Netlify's redirect lives in `netlify.toml`.
 
-Output is in `dist/`:
+## Option 1 — Cloudflare (recommended for `fiveyearsbook.com` + `app.fiveyearsbook.com`)
 
-- `dist/index.html` — entry HTML (note the inline pre-paint theme script that prevents dark-mode flash)
-- `dist/assets/index-*.js`, `dist/assets/index-*.css` — content-hashed bundles
-- `dist/assets/sql-wasm-*.wasm` — SQLite engine
-- `dist/favicon.svg`, `dist/404.html` (auto-generated SPA fallback), `dist/_headers`, `dist/robots.txt`, `dist/sitemap.xml` (`_headers` sets immutable year-long caching on hashed `/assets/*` and revalidation on `index.html`/`sw.js`)
+Cloudflare Workers Static Assets lets **both custom domains** attach to one project with automatic DNS and SSL.
 
-## 2. SPA fallback (required)
+### A. DNS setup with Namecheap registrar (or any external registrar)
 
-Because Fiveyearsbook uses `BrowserRouter` (clean URLs, no `#`), any route like `/app/settings` or `/docs/05-backups-and-data` must return `index.html` with HTTP 200 on a hard refresh — while real static assets (`.js`, `.css`, `.wasm`, `.svg`) are served directly.
+Your domain stays registered at your registrar; only nameservers change so Cloudflare manages DNS. This avoids apex `CNAME` restrictions and enables one-click custom-domain DNS creation.
 
-### Cloudflare Workers Static Assets (current default for Workers & Pages Git builds)
+1. In [dash.cloudflare.com](https://dash.cloudflare.com), go to **Domains → Onboard a domain** (or **Add a site**) and enter your domain (for example `fiveyearsbook.com`).
+2. Choose the **Free** plan and continue to the nameserver assignment screen.
+3. Copy the **two Cloudflare nameservers** assigned to your zone (unique to your account, e.g. `robin.ns.cloudflare.com`, `jack.ns.cloudflare.com`).
+4. At **Namecheap** → **Domain List** → **Manage** for your domain → **Nameservers**:
+   - Select **Custom DNS**.
+   - Enter the two Cloudflare nameservers (replacing `dns1.registrar-servers.com` / `dns2.registrar-servers.com`).
+   - Click the green **✓** to save.
+5. Back in Cloudflare, click **Check nameservers**. Usually becomes **Active** within 5–30 minutes (up to 24 hours depending on registrar propagation).
 
-Cloudflare's current Git integration deploys via `npx wrangler deploy` using **Workers Static Assets** (Wrangler v4+). Our repo includes a `wrangler.jsonc`:
+Verify public NS records at any time:
 
-```jsonc
-{
-  "name": "fiveyearsbook",
-  "compatibility_date": "2026-12-17",
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
-}
+```bash
+curl -s "https://dns.google/resolve?name=fiveyearsbook.com&type=NS"
 ```
 
-- `not_found_handling: "single-page-application"` makes Cloudflare serve `index.html` for application routes natively — no catch-all rewrite needed.
-- Do **not** add `public/_redirects` with `/* /index.html 200` for Workers Static Assets: Wrangler's `_redirects` validator rejects it as an infinite loop (`code: 100324`: *"This would cause a redirect to strip `.html` or `/index` and end up triggering this rule again"*). Because `wrangler.jsonc` is committed, Wrangler also skips its interactive Vite plugin auto-setup (which would otherwise rewrite `package.json` scripts and inject `@cloudflare/vite-plugin`).
-- The project name in `wrangler.jsonc` must match the Worker name in your Cloudflare dashboard (`fiveyearsbook`).
+> [!NOTE]
+> **Stale NS caching after switching registrars:** DNS resolvers that previously cached your registrar's nameservers may keep querying those old nameservers for up to their NS TTL (typically several hours). If your registrar's old nameservers still respond with old parking records during that window, devices using that resolver can see the old parking site until the NS cache expires. Immediate workarounds for affected networks: reboot the router (clears its DNS/NS cache), set the router WAN DNS to `1.1.1.1` / `8.8.8.8`, or set device DNS to `1.1.1.1` and `8.8.8.8` (Android Private DNS: `1dot1dot1dot1.cloudflare-dns.com`). Fresh lookups and all caches after expiry resolve straight to Cloudflare.
 
-### Netlify
+### B. Deploy the repo with Cloudflare Workers Builds
 
-Already handled via `netlify.toml` at the repo root (which sets build command, `dist` publish folder, Node 22, and the `/* → /index.html` 200 rewrite without touching `_redirects`). Netlify also reads `public/_headers`.
+1. In Cloudflare dashboard go to **Workers & Pages → Create → Connect to Git** (import Git repository) and select `estif34/fiveyearsbook`.
+2. Build settings:
+   - **Project / Worker name:** `fiveyearsbook` (matches `"name"` in `wrangler.jsonc`)
+   - **Production branch:** `main`
+   - **Build command:** `npm run build`
+   - **Output / deploy:** handled by `wrangler.jsonc` (`./dist`) and deploy command `npx wrangler deploy`
+3. Add build environment variable **`NODE_VERSION` = `22`**.
+4. Click **Save and Deploy** (or **Create deployment / Retry deployment** if reconnecting after a previous failure).
 
-### Classic Cloudflare Pages (legacy)
+Because `wrangler.jsonc` is committed, Wrangler deploys `./dist` directly as static assets without running interactive framework setup.
 
-Classic Pages projects work with the generated `404.html` SPA fallback (`vite.pwa.ts` writes `dist/404.html` automatically on every build). Do not add a catch-all `/* /index.html 200` to `_redirects` if any route would hit Workers Static Assets validation. Clean URLs like `/app` work via the 404 → SPA router fallback (HTTP status 404 with correct HTML body — the same mechanism GitHub Pages uses), or keep classic Pages projects on native SPA handling if migrated to Workers Static Assets.
+### C. Attach custom domains
 
-### Vercel
+Custom domains on a Worker with Static Assets live under **Settings → Domains & Routes** (not the legacy Pages Custom domains tab):
 
-Add a `vercel.json` at the repository root:
+1. Open **`fiveyearsbook`** under **Workers & Pages** → **Settings** → **Domains & Routes** → **Add → Custom domain**.
+2. Add **`fiveyearsbook.com`** and confirm.
+   - If Cloudflare reports *"Hostname already has externally managed DNS records"* or *"already has DNS records"*:
+     1. Go to **Account Home → `fiveyearsbook.com` → DNS → Records** (the domain zone, not the Worker).
+     2. Delete existing `A` / `AAAA` records for `fiveyearsbook.com` or `@` left over from registrar parking (for example `192.64.119.175`). Keep `MX` / `TXT` mail records if you use them.
+     3. Also check that `fiveyearsbook.com` is not attached as a custom domain on a different Pages/Workers project (if so, detach it there first).
+     4. Retry **Add → Custom domain**.
+3. Repeat **Add → Custom domain** for **`app.fiveyearsbook.com`**. (If `app` was never parked there should be no records to delete.)
+4. Optional: add **`www.fiveyearsbook.com`** the same way (deleting any `www` parking record first).
 
-```json
-{
-  "rewrites": [
-    { "source": "/((?!assets/|favicon.svg|robots.txt|sitemap.xml).*)", "destination": "/index.html" }
-  ]
-}
-```
+Cloudflare automatically creates the DNS records and issues TLS certificates. In the domain zone under **SSL/TLS → Edge Certificates**, enable **Always Use HTTPS**.
 
-### Nginx (recommended self-hosted setup)
+Every `git push` to `main` now triggers an automatic Cloudflare build and deploy.
 
-Serve the **same `dist` directory** from two `server` blocks. Both use `try_files $uri $uri/ /index.html` — client-side hostname detection handles the rest.
+## Option 2 — Netlify
+
+1. **Add new site → Import an existing project** → GitHub → `estif34/fiveyearsbook`.
+2. `netlify.toml` supplies build command `npm run build`, publish directory `dist`, Node 22, and SPA redirect.
+3. **Domain management:** add `fiveyearsbook.com`, `www.fiveyearsbook.com`, and `app.fiveyearsbook.com` as domain aliases on the same site and point their DNS records to Netlify per Netlify's instructions (external DNS: `A`/`ALIAS` for apex and `CNAME` for `app` and `www` to your Netlify site hostname).
+
+## Option 3 — Vercel
+
+`vercel.json` at the repo root contains the SPA rewrite. Import `estif34/fiveyearsbook` in Vercel (framework preset Vite, build `npm run build`, output `dist`), then assign `fiveyearsbook.com` and `app.fiveyearsbook.com` to the same project.
+
+## Option 4 — Nginx on your own VPS
+
+Serve the same `dist/` from two `server` blocks with SPA fallback. `try_files $uri $uri/ /index.html` works cleanly for both root and subdomain because routing is host-aware in React.
 
 ```nginx
-# HTTP -> HTTPS redirect
 server {
     listen 80;
     listen [::]:80;
@@ -98,11 +140,9 @@ server {
     return 301 https://$host$request_uri;
 }
 
-# Main domain: landing page + /docs + /app fallback
 server {
     listen 443 ssl http2;
     server_name fiveyearsbook.com www.fiveyearsbook.com;
-
     root /var/www/fiveyearsbook/dist;
     index index.html;
 
@@ -112,175 +152,55 @@ server {
     gzip on;
     gzip_types text/css application/javascript application/json image/svg+xml application/wasm;
 
-    # Never cache index.html so deploys take effect immediately
     location = /index.html {
         add_header Cache-Control "no-cache, no-store, must-revalidate";
     }
-
-    # Hashed Vite assets can be cached immutably for a year
+    location /sw.js {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+    }
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";
     }
-
     location / {
         try_files $uri $uri/ /index.html;
     }
 }
 
-# App subdomain: same build, opens straight into Five-Year Log
 server {
     listen 443 ssl http2;
     server_name app.fiveyearsbook.com;
-
     root /var/www/fiveyearsbook/dist;
     index index.html;
 
     ssl_certificate     /etc/letsencrypt/live/fiveyearsbook.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/fiveyearsbook.com/privkey.pem;
 
-    location = /index.html {
-        add_header Cache-Control "no-cache, no-store, must-revalidate";
-        # Keep the private journal out of public search indexes
-        add_header X-Robots-Tag "noindex, nofollow" always;
-    }
+    add_header X-Robots-Tag "noindex, nofollow" always;
 
-    location /assets/ {
-        add_header Cache-Control "public, max-age=31536000, immutable";
-    }
-
-    location / {
-        add_header X-Robots-Tag "noindex, nofollow" always;
-        try_files $uri $uri/ /index.html;
-    }
+    location = /index.html { add_header Cache-Control "no-cache, no-store, must-revalidate"; }
+    location /sw.js        { add_header Cache-Control "no-cache, no-store, must-revalidate"; }
+    location /assets/      { add_header Cache-Control "public, max-age=31536000, immutable"; }
+    location /             { try_files $uri $uri/ /index.html; }
 }
 ```
 
-> [!TIP]
-> Issue a certificate covering both names with Certbot: `certbot --nginx -d fiveyearsbook.com -d www.fiveyearsbook.com -d app.fiveyearsbook.com`. TLS (HTTPS) is also required for Web Crypto (`crypto.subtle`) on non-localhost origins — without HTTPS, encrypted backups won't work in most browsers.
-
-## 3. DNS configuration for `fiveyearsbook.com` and `app.fiveyearsbook.com`
-
-Add DNS records at your registrar/DNS provider:
-
-| Type | Name / Host | Value / Target | Purpose |
-| --- | --- | --- | --- |
-| `A` (or `ALIAS`/`ANAME` at root) | `@` | Your server's IPv4 address (or host's root IP) | `fiveyearsbook.com` → landing + `/docs` |
-| `CNAME` | `www` | `fiveyearsbook.com` | Redirects `www.fiveyearsbook.com` |
-| `CNAME` | `app` | `fiveyearsbook.com` (if same server) or your host's target (e.g. `<project>.pages.dev` / `<project>.netlify.app`) | `app.fiveyearsbook.com` → the app |
-
-**On Cloudflare Pages:** in your Pages project → *Custom domains*, add **both** `fiveyearsbook.com` and `app.fiveyearsbook.com`. Cloudflare creates the CNAME records automatically if your DNS is hosted on Cloudflare, and provisions certificates for both.
-
-**On Netlify:** add `fiveyearsbook.com`, `www.fiveyearsbook.com`, and `app.fiveyearsbook.com` under *Domain management*, then point `app` CNAME to your Netlify site hostname.
-
-## Step-by-step runbook: Namecheap domain → Cloudflare DNS → Cloudflare Pages
-
-This is the recommended production path for `fiveyearsbook.com` + `app.fiveyearsbook.com`. It costs **$0/month** for hosting on Cloudflare's Free plan, and your domain **stays registered and renewing at Namecheap** (you are not transferring the domain, only changing which company serves DNS).
-
-Why change nameservers from Namecheap BasicDNS to Cloudflare? Because standard DNS does not allow a `CNAME` record on a root/apex domain (`fiveyearsbook.com`), and Cloudflare Pages does not give fixed root A-record IPs. Cloudflare DNS uses **CNAME flattening** at the apex, and integrating Cloudflare DNS with Cloudflare Pages auto-creates DNS records and auto-issues SSL for both the root domain and `app` subdomain in one click.
-
-### Step 1 — Add the domain to Cloudflare (free)
-
-1. Sign in (or sign up) at [dash.cloudflare.com](https://dash.cloudflare.com).
-2. Go to **Domains → Onboard a domain** (or **Add a site**) and enter `fiveyearsbook.com`.
-3. Choose the **Free** plan.
-4. Cloudflare scans existing DNS records and displays **two Cloudflare nameservers** specific to your account (for example `ada.ns.cloudflare.com` and `bob.ns.cloudflare.com`). Copy both exactly as Cloudflare gives them to you.
-
-### Step 2 — Point Namecheap nameservers to Cloudflare
-
-1. Sign in to [namecheap.com](https://www.namecheap.com) → **Domain List**.
-2. Click **Manage** next to `fiveyearsbook.com`.
-3. Find **Nameservers** → change the dropdown from `Namecheap BasicDNS` to **Custom DNS**.
-4. Paste the **two nameservers from Cloudflare** (one per line/field). Remove `dns1.registrar-servers.com` and `dns2.registrar-servers.com` from the list.
-5. Click the **green checkmark (✓)** to save.
-
-Propagation usually completes in **5–30 minutes** (occasionally up to a few hours). Return to Cloudflare's domain **Overview** page — once it says **Active**, DNS is live. Verify from any terminal with:
+Issue a certificate covering all hostnames with Certbot:
 
 ```bash
-curl -s "https://dns.google/resolve?name=fiveyearsbook.com&type=NS"
-# Answer "data" should contain your *.ns.cloudflare.com nameservers, not registrar-servers.com
+certbot --nginx -d fiveyearsbook.com -d www.fiveyearsbook.com -d app.fiveyearsbook.com
 ```
 
-### Step 3 — Connect the GitHub repo to Cloudflare Pages
+## GitHub Pages (preview mirror)
 
-1. In Cloudflare dashboard go to **Workers & Pages → Create** → choose **Pages** → **Connect to Git** (in newer UI: **Create application → Pages → Connect to Git**).
-2. Authorize the Cloudflare GitHub integration and select repository **`estif34/fiveyearsbook`**.
-3. Set build settings:
-   - **Project name:** e.g. `fiveyearsbook` (becomes `fiveyearsbook.pages.dev`)
-   - **Production branch:** `main`
-   - **Framework preset:** `Vite`
-   - **Build command:** `npm run build`
-   - **Build output directory:** `dist`
-   - Do **not** set `VITE_BASE` (it defaults to `/`, which is what root domains need).
-4. Under **Settings → Environment variables (or Variables and Secrets) → Production**, add:
-   - `NODE_VERSION` = `22` (Vite 8 requires Node `^20.19` or `>=22.12`).
-5. Click **Save and Deploy**. The first build takes ~1–2 minutes and publishes to `https://<project-name>.pages.dev`.
+`.github/workflows/deploy-pages.yml` automatically publishes to GitHub Pages on pushes to `main`:
 
-Our `wrangler.jsonc` (`not_found_handling: "single-page-application"`), generated `dist/404.html`, and `public/_headers` ensure clean SPA routes (`/app/settings`, `/docs/...`) work on refresh and hashed assets are cached immutably.
+- Builds with `VITE_BASE=/fiveyearsbook/` so assets, manifest, and `sw.js` live under `/fiveyearsbook/`.
+- Copies `index.html` to `404.html` so client-side routes work when GitHub Pages serves 404 fallback.
+- Default URL: `https://estif34.github.io/fiveyearsbook/` (app at `/fiveyearsbook/app`, DOCS at `/fiveyearsbook/docs`).
 
-### Step 4 — Attach custom domains to your project
+To enable on a new fork:
 
-Where to click depends on which flow created your project:
-- **Workers Builds (current default — deploy command `npx wrangler deploy`):** go to **Workers & Pages** in the left sidebar, click your project **`fiveyearsbook`**, then **Settings → Domains & Routes** → **Add → Custom domain**. (You can also view its `https://fiveyearsbook.workers.dev` URL here.)
-- **Classic Cloudflare Pages:** open your Pages project → **Custom domains** tab → **Set up a custom domain**.
+1. Run `gh api repos/<owner>/<repo>/pages --method POST -f build_type=workflow` (or **Settings → Pages → Source → GitHub Actions**).
+2. Keep `deploy-pages.yml` and `ci.yml` unchanged.
 
-Add each of these (one at a time) and confirm when prompted to add its DNS record and activate SSL:
-
-1. `fiveyearsbook.com` — serves the landing page and `/docs`
-2. `app.fiveyearsbook.com` — serves the Five-Year Log app at `/` (auto-redirects "Homepage" and "Docs" links back to `fiveyearsbook.com`)
-3. *(Optional)* `www.fiveyearsbook.com` — also works as a landing page URL
-
-Because the DNS zone is on Cloudflare, each CNAME is added automatically and a Universal SSL certificate is issued for each hostname within a few minutes.
-
-In Cloudflare's domain zone under **SSL/TLS → Edge Certificates**, also turn **Always Use HTTPS** ON so `http://` links redirect to `https://`. HTTPS is required by browsers for the Web Crypto API (`crypto.subtle`) used by password-encrypted backups.
-
-### Step 5 — Verify and move any test entries
-
-Checklist after SSL finishes provisioning:
-
-- `https://fiveyearsbook.com` loads the landing page.
-- Clicking **Open app** on the landing page goes to `https://app.fiveyearsbook.com/` (Five-Year Log, not landing).
-- On `https://app.fiveyearsbook.com`, click the logo → goes back to `https://fiveyearsbook.com/`; click Docs → `https://fiveyearsbook.com/docs`.
-- Hard refresh on `https://app.fiveyearsbook.com/insights` works without a 404.
-- Padlock icon shows valid HTTPS on both domains.
-
-> [!NOTE]
-> Browser storage (IndexedDB and `localStorage`) is scoped per origin. Any test entries saved on `estif34.github.io/fiveyearsbook` stay on that domain. To move them to `fiveyearsbook.com`, open Settings on the old URL, click **Download SQLite .zip**, then on `fiveyearsbook.com` or `app.fiveyearsbook.com` go to Settings → drop that `.zip` into Import and choose **Merge**.
-
-### Ongoing deploys
-
-Once connected via Git, every `git push` to `main` automatically builds and deploys to Cloudflare Pages (~1 minute) — no GitHub Actions secrets needed. Pull requests automatically get preview URLs like `https://<hash>.<project>.pages.dev`. Our GitHub Pages workflow can keep running alongside it as a separate backup preview mirror.
-
----
-
-## 4. GitHub Pages (free preview URL before DNS is ready)
-
-This repository includes `.github/workflows/deploy-pages.yml` which builds and deploys to GitHub Pages.
-
-### How GitHub Pages deployment works
-
-- GitHub Pages serves project sites under a subpath like `/fiveyearsbook/` unless a custom domain is set.
-- The workflow therefore runs `VITE_BASE=/fiveyearsbook/ npm run build` so asset URLs, router `basename`, and WASM paths all include `/fiveyearsbook/`.
-- It copies `dist/index.html` to `dist/404.html` so GitHub Pages serves the SPA for client-side routes (`/fiveyearsbook/app/insights`, `/fiveyearsbook/docs/…`) instead of showing a 404 page.
-- On `https://estif34.github.io/fiveyearsbook/`, the landing page is at `/fiveyearsbook/`, the app at `/fiveyearsbook/app`, and DOCS at `/fiveyearsbook/docs` — and `appTarget()` keeps all links inside that origin.
-
-### Enabling GitHub Pages
-
-1. Push the repository to GitHub.
-2. Run once with `gh` CLI (or in GitHub Settings → Pages → Build and deployment → Source → **GitHub Actions**):
-   ```bash
-   gh api repos/estif34/fiveyearsbook/pages \
-     --method POST \
-     -f build_type=workflow
-   ```
-3. Every push to `main` runs tests and publishes to GitHub Pages automatically.
-
-### Switching GitHub Pages to `fiveyearsbook.com` later
-
-When you are ready to serve from GitHub Pages on your custom domains:
-
-1. Point DNS `A`/`CNAME` records for `fiveyearsbook.com` to GitHub Pages IPs and `app` CNAME to `estif34.github.io`.
-2. Add `public/CNAME` containing `fiveyearsbook.com`, and add `app.fiveyearsbook.com` as a second custom domain via GitHub's Pages API/UI (note: GitHub Pages natively binds one `CNAME` domain per site, so for two custom domains — `fiveyearsbook.com` and `app.fiveyearsbook.com` — **Cloudflare Pages, Netlify, or your own Nginx/VPS is simpler and cleaner**).
-3. With `base` back to `/` (default when `VITE_BASE` is unset), rebuild and deploy.
-
-> [!IMPORTANT]
-> Do not commit `public/CNAME` until your DNS actually points at the hosting provider — otherwise GitHub Pages switches its canonical URL immediately, before your domain resolves.
+Do not commit a `public/CNAME` file unless you are intentionally pointing a custom domain at GitHub Pages (and note GitHub Pages natively binds only one custom domain per site, which is why a single Cloudflare/Netlify/Vercel project is better for both root and `app` subdomain).

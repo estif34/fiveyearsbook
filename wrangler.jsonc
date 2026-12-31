@@ -3,8 +3,7 @@
   // Present in the repo so `wrangler deploy` (Cloudflare Workers Builds) does not
   // run its interactive Vite auto-setup or rewrite package.json scripts.
   // SPA routing is handled natively by "not_found_handling": "single-page-application"
-  // (no catch-all _redirects rewrite to /index.html needed — that rule triggers
-  // Wrangler's infinite-loop validator on Workers Static Assets, error 100324).
+  // (native SPA handling — no _redirects catch-all file needed).
   "name": "fiveyearsbook",
   "compatibility_date": "2026-12-17",
   "assets": {

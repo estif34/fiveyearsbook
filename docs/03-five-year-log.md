@@ -1,110 +1,95 @@
 # The Five-Year Log
 
-The Five-Year Log is the **main page of the application** — the first thing you see when you open the app on `app.fiveyearsbook.com` or `/app`.
+The Five-Year Log is the main page of the application.
 
 ## How the spread works
 
-For any selected date, the page takes its **month and day (`MM-DD`)** and shows that exact month-day across five consecutive years (displayed one year per card in **Stack** layout by default):
+For the selected date, the log takes its **month and day (`MM-DD`)** and displays that month-day across five consecutive years (`startYear` through `startYear + 4`):
 
-```
-Selected date: December 31 (month-day = 12-31)
-Start year 2022 → columns: 2022-12-31 · 2023-12-31 · 2024-12-31 · 2025-12-31 · 2026-12-31
-```
+- **Which date each card saves to:** each year card corresponds to `YYYY-MM-DD` for its year and the spread's month and day. Writing in the 2024 card saves to `2024-12-31`; writing in a 2031 card saves to `2031-12-31`.
+- **Multiple entries per day:** you can write more than one entry for the same date (for example a morning and an evening entry). Entries for a date are shown in chronological order, and **Add another memory** opens an extra editor for that date.
+- **Empty-content behavior:** saving an existing entry after clearing its text deletes that entry. An unsaved new entry that is still blank is not stored.
 
-- The year picker at the top (`<input type="date">`) changes the **month and day** of the spread and also moves your position in the calendar.
-- Each year card belongs to one specific year. **The date an entry is saved to is the year of the card you write in**, combined with the spread's `MM-DD`.
-  - Writing in the **2024** card writes to `2024-12-31`.
-  - Writing in the **2031** card writes to `2031-12-31` — a future note!
-- You can write **more than one entry per day**. Additional entries for the same date stack inside that year's card in chronological order. This is useful for a morning thought and an evening reflection on the same page.
+### Navigation and layout
 
-### Date navigation and week badges
+- **Date toolbar:** previous/next day arrows, the date popover (month, day, year, with **View** or **View & write** options), a **Today** button when viewing another date, a week badge (`W…`), and context pill (`Today`, `Yesterday`, `Tomorrow`, or `Day X/365`).
+- **Keyboard shortcuts on this page:** `T` for today, `[` previous day, `]` next day. Current selection is also kept in the URL as `?date=YYYY-MM-DD` so links are bookmarkable. Adding `&write=1` (for example `/app?date=2030-05-14&write=1`) also opens an editor on that exact date's card and shifts the visible window so that year is visible.
+- **Layouts:**
+  - **Stack (default):** five year cards stacked vertically with the year header on the left on wide screens — calm to read and generous to write in.
+  - **Columns:** five year cards side by side (horizontal scroll on narrower screens).
+  - Layout preference is saved per device in `localStorage` (`fyb.logLayout.v1`).
 
-Above the grid you have:
+### Year card labels
 
-- **Previous / next day arrows** and a native **date picker**. Selecting a date updates `?date=YYYY-MM-DD` in the URL, so you can bookmark or share a link to a specific day (for example `/app?date=2030-06-15`).
-- **Today button** (appears whenever you are viewing another day).
-- **`W` week badge** (`W1` through `W53`) using your chosen week convention (ISO-8601 or simple calendar weeks — see [Insights & statistics](04-insights-and-statistics.md)).
-- **Context pill** showing `Today`, `Yesterday`, `Tomorrow`, or `Day X/365` (or `366` in leap years).
-- **Columns / Stack layout toggle**:
-  - **Stack** (the default and primary layout) places the five year cards vertically with the year header on the left — calm to read, generous room to write, and natural on every screen size from phone to desktop.
-  - **Columns** shows all five years side by side like an accordion-fold book spread (scrollable horizontally on narrower screens).
-  - Your layout choice is remembered on that device in `localStorage`.
+Relative to the current calendar year:
 
-## Start year preferences
+- Past years show a chip like **`3y ago`** on a lightly tinted card.
+- Current year shows **`This year`** with an accent border.
+- Future years show a dashed border and **`Ny ahead`** hourglass chip.
 
-Open **Settings → Five-Year Log start year** to change which five years appear by default. The preset is computed dynamically from the current calendar year `Y`:
+## Start year settings
 
-| Preset key (in SQLite `settings`) | Label | Years displayed | Today sits… |
-| --- | --- | --- | --- |
-| `past-ending-this` (default) | This year + past 4 years | `Y-4` … `Y` | In the last column (Year 5) |
-| `past-complete` | Five complete past years | `Y-5` … `Y-1` | Outside to the right (all 5 past) |
-| `next-starting-this` | Five years starting this year | `Y` … `Y+4` | In the first column (Year 1) |
-| `next-starting-next` | The next five years | `Y+1` … `Y+5` | Outside to the left (all 5 future) |
-| `custom` | Custom start year | `startYear` … `startYear+4` | Depends on `startYear` |
+Configured in **Settings → Five-Year Log start year**. Let `Y` be the current calendar year and `S` the custom start year:
 
-`computeSpan(preset, customStartYear)` in `src/lib/date.ts` is the single pure function responsible for these ranges, and `computeSpan()` is also used in Settings previews and Insights.
+| Preset (`spanPreset`) | Range | Notes |
+| --- | --- | --- |
+| `past-ending-this` (default) | `Y-4` … `Y` | Today is in the fifth card. |
+| `past-complete` | `Y-5` … `Y-1` | Five complete past calendar years. |
+| `next-starting-this` | `Y` … `Y+4` | Today is in Year 1 of 5. |
+| `next-starting-next` | `Y+1` … `Y+5` | Five years starting next year. |
+| `custom` | `S` … `S+4` | `customStartYear` is clamped to 100–9999; span end is clamped visually to four-digit years. |
 
-### Shifting the window without changing settings
+### Shifting temporarily
 
-On the Five-Year Log itself, the span bar shows the exact window (`2022 – 2026`) and two shift buttons:
+The span bar on the Five-Year Log shows the window currently on screen (for example `2022 – 2026`).
 
-- **`−5 years`** jumps back to the previous five-year span (for example 2017–2021).
-- **`+5 years`** jumps forward five years.
-- **`Reset`** appears whenever you have shifted away from your default window, returning you to your Settings start-year rule.
+- **`−5 years` / `+5 years`** shifts the visible window without changing saved settings.
+- **`Reset`** appears whenever shifted and restores the window derived from Settings.
+- Changing a preset or custom start year in Settings resets any temporary offset.
 
-Shifting only changes what you are viewing right now — it does **not** overwrite your saved preference in Settings.
+## Past days, past years & future notes
 
-### Relative time badges on year cards
+- **Filling missed days:** click **Write for YYYY** on any blank past year card, or open a past date via the date popover, calendar, heatmap, search, or Memories.
+- **Past & future page** (`/memories`, sidebar label *Past & future*):
+  - **On this day** — every entry in your archive with the selected month and day, across *all* years (including years outside your five-year window), grouped by year descending. Use the month and day selectors to inspect any date.
+  - **Past years** — expandable year groups sorted newest first, with entry counts, word counts, month jump chips, and a **Print / Save as PDF** button for that year.
 
-Each year card header tells you where that year sits relative to **this calendar year**:
+### Future notes (time capsules)
 
-- Past years: a muted chip like **`4y ago`** on a subtly tinted surface.
-- Current year: **`This year`** chip, accent border, and soft accent halo.
-- Future years: a dashed border and an hourglass chip like **`3y ahead`** on a cool blue-tinted background.
+A future note is any non-empty entry whose date is strictly after today's local date (`entry.date > todayKey()`). There is no separate `is_future` column — the status is derived from the calendar date.
 
-## Reflecting on previous days and past years
-
-Fiveyearsbook treats the past as fully writable:
-
-- **Fill in a day you skipped:** navigate to it (date picker, Calendar page, heatmap cell, or Memories) and write an entry in that year's column.
-- **Write into a blank past year for today's month-day:** every empty past year card shows **"A blank page in YYYY — you can still remember"** with a **Write for YYYY** button.
-- **On This Day across all years:** open **Past & future → On this day** (in the sidebar, labeled *Past & future*). It lists every entry in your entire archive whose `MM-DD` matches — including years older or newer than your current five-year window — grouped by year with how many years ago each was. Pick any month and day to travel across decades.
-- **Browse by year:** the **Past years** tab groups all past entries by year, with expandable months and paginated entry cards.
-
-## Notes for coming years (time capsules)
-
-Anything written to a date strictly after today's local calendar date is a **future note**.
-
-- There is no special flag column to get out of sync — future notes are derived cleanly as `entry.date > todayKey()` (`local` date comparison).
-- On the Five-Year Log, future year cards say **"Write to future me"** and explain that the note will appear in that future year's column when the year arrives.
-- In **Past & future → Future notes**, you can:
-  - Write to preset targets (*In 1 year*, *In 3 years*, *In 5 years*, *Next year's today*) or any custom date.
-  - See all pending future notes ordered by arrival date with a live countdown (`1,825 days away`).
-  - Edit or delete future notes at any time.
-- Future notes **do not count toward reflection streaks** and do not inflate your "today" stats. They are gifts to a future date, not shortcuts for today.
-- From the landing page's time-perspective timeline, clicking **Write to your 2031 self** opens `/app?date=2031-…&write=1`, which automatically focuses an open editor on that exact future date (shifting the visible span if needed so the date is visible).
+- Write them from a future year card (**Write to future me**) or from **Past & future → Future notes** (preset buttons for 1, 3, or 5 years ahead, or a custom date input).
+- The Future notes tab lists all pending notes ordered by arrival date with a live day countdown, and supports editing and deleting like normal entries.
+- Future notes **do not count** toward streaks, `totalDaysWritten`, or `totalEntries` in reflection stats.
 
 ## Leap day (February 29)
 
-February 29 only exists in leap years (`isLeapYear`: divisible by 4, except centuries not divisible by 400). On a spread for `02-29`:
+On a spread for `02-29`, leap years use `YYYY-02-29`. Non-leap years map the card's target date to `YYYY-02-28` and display a small note that the non-leap year is shown on Feb 28 (`makeDateKey()` in `src/lib/date.ts`).
 
-- Leap years (2024, 2028…) use `YYYY-02-29`.
-- Non-leap years gracefully display `YYYY-02-28` with a small note **"Non-leap year shown on Feb 28"** so the card is still reachable.
+## Daily questions
 
-## Daily questions and prompts
+Fiveyearsbook includes **366 curated prompts** in `src/lib/prompts.ts` — one for every `MM-DD` from `01-01` to `12-31`, plus `02-29`.
 
-Fiveyearsbook ships **366 curated daily questions** in `src/lib/prompts.ts` across eight themes: gratitude, reflection, memories, dreams, self, relationships, growth, and joy.
+Because keys are `MM-DD` rather than a sequence counter, **the question for a given date is identical every year**.
 
-The crucial design detail: **questions are keyed by `MM-DD` (`01-01` through `12-31` plus `02-29`), not by a running counter.** That means the question on June 14 in 2026 is the exact same question on June 14 in 2027, 2028, and beyond — the signature mechanism of the classic *Q&A a Day* five-year format.
+Three modes in Settings (`promptMode`):
 
-In Settings you can choose:
+- `classic` (default): uses the built-in 366 questions.
+- `custom`: rotates lines from your custom question list by non-leap `MM-DD` day index, so custom questions also return on the same calendar date every year.
+- `off`: hides the prompt banner.
 
-1. **Classic 366 recurring questions** (default).
-2. **My own questions** — write one question per line. They are rotated deterministically by calendar day number, so custom questions also repeat consistently on the same day each year.
-3. **Off — free writing only** — hides the prompt banner completely.
+### Attaching a prompt
 
-### Attaching a prompt to an entry
+Prompts are optional. Clicking **Answer question** on the prompt banner jumps directly to **today's** card (resetting any temporary span shift if needed), opens or focuses today's editor, and attaches the question text. You can detach it with the `×` on the question chip before saving.
 
-Prompts never force themselves into your writing. Click **Answer question** on the prompt banner to open an editor with that question attached (you can detach it with the `×` on the chip before saving).
+Saved entries store both `prompt_id` and a text snapshot `prompt_text`, so historical entries keep the exact question that was answered even if you later edit your custom prompts. Re-attaching a prompt to an already-open editor updates it without discarding typed text.
 
-When saved, the entry stores **both** `prompt_id` and a snapshot of the text in `prompt_text`. Storing the text snapshot means that even if you later edit your custom question list, past entries forever show the exact question you originally answered.
+## Fuzzy search
+
+Search (`/search`) searches `content`, `prompt_text`, and `tags` using `fuzzySearchEntries()` in `src/lib/search.ts`:
+
+- Multiple query words use **AND** semantics — every query token must match.
+- Per query token, candidates are tried in order: **exact word** (score 100) → **prefix match** (score ~60–70) → **fuzzy match** via bounded Damerau-Levenshtein distance with adjacent-transposition support.
+- Allowed edit distance scales with query token length: length ≤ 2 requires an exact match, length 3–5 allows 1 edit, length 6+ allows 2 edits (which catches swaps like `freind` → `friend` as 1 edit).
+- Exact contiguous phrase matches in entry content receive a large score bonus so exact phrase results rank first. Results are sorted by score by default (**Best match**), with **Newest first** and **Oldest first** options, plus year and tag filters.
+- Results highlight the **actual matched words** (`matchedTerms`) found in the entry rather than only the typed query text.

@@ -1,144 +1,84 @@
 # Getting started
 
-This chapter walks you through running Fiveyearsbook locally, writing your first entries, and building a sustainable five-year habit.
+## Running from source
 
-## Run locally
-
-Requirements: **Node.js 20+** (Node 22 or 24 recommended) and npm.
+Prerequisites: **Node.js 22+** (or 20.19+) and npm.
 
 ```bash
 git clone https://github.com/estif34/fiveyearsbook.git
 cd fiveyearsbook
-npm install
+npm ci
 npm run dev
 ```
 
-Vite starts a development server at `http://localhost:5173`:
+Open `http://localhost:5173/` for the landing page or `http://localhost:5173/app` for the application.
 
-- Open `http://localhost:5173/` for the **landing page**.
-- Open `http://localhost:5173/app` for **the main application (Five-Year Log)**.
-- Open `http://localhost:5173/docs` for **DOCS**.
-
-Other useful scripts:
-
-| Command | What it does |
+| Command | Purpose |
 | --- | --- |
-| `npm run build` | Type-checks with `tsc --noEmit` and builds a production bundle into `dist/`. |
-| `npm run preview` | Serves the production `dist/` build locally on port `4173`. |
-| `npm run typecheck` | Runs strict TypeScript checks without emitting files. |
-| `npm test` | Runs the Vitest unit and integration test suite (date math, stats, SQLite, backups, encryption). |
-| `npm run test:e2e` | Runs the Playwright browser smoke test against the production preview server. |
+| `npm run dev` | Vite dev server with hot reload (port `5173`). Service worker is not registered in dev. |
+| `npm run build` | Type-check (`tsc --noEmit`) and build production bundle into `dist/` (including `manifest.webmanifest`, `sw.js`, and `404.html`). |
+| `npm run preview` | Serve the production `dist/` build locally (port `4173`) — required for testing offline mode. |
+| `npm test` | Run Vitest unit and SQLite integration tests. |
+| `npm run test:e2e` | Build and run the Playwright Chromium end-to-end suite against `vite preview`. Set `SKIP_E2E_BUILD=1` to reuse an existing `dist/`. |
+| `npm run typecheck` | Run TypeScript checks only. |
+| `npm run verify:backup -- <file.zip>` | Verify a `.zip` or `.sqlite` backup using the `sqlite3` CLI (see [Backups & data](./05-backups-and-data.md)). |
+| `npm run screenshots` | Regenerate README screenshots from a production build (`docs/screenshots/`). |
+| `node scripts/generate-icons.mjs` | Regenerate PWA and Apple touch icons from the pen logo SVG. |
 
-## Your first five minutes
+## Writing your first entries
 
-1. **Open the Five-Year Log** (`/app`, or `/` on `app.fiveyearsbook.com`).
-2. Look at the five year cards for today's month and day. Your current year is highlighted with an accent border.
-3. If your current year is blank, the editor for today is already open — just start typing. You can write a single sentence or five paragraphs.
-4. Click **Save entry** or press **`Ctrl+S` / `Cmd+S`**. You will see the toast confirmation and the status pill in the top bar switch to **Saved locally**.
-5. Next time you open the app on the same browser, your entry is loaded straight from the local SQLite database.
+1. Open the **Five-Year Log**. Today is highlighted and your current-year card has an editor ready (unless you've written already or dismissed it).
+2. Type and click **Save entry** (or press `Ctrl+S` / `⌘+S`).
+3. Look at the top bar: it reads **Saved locally** only after the database has finished writing to IndexedDB.
 
-### Start on the homepage
+You can also write your very first line in the box on the landing page (**Save & open**), which saves it for today and opens the app.
 
-The landing page has a **five-year spread preview card** with an input labeled *"Your YYYY line — try it right here"*.
+### Try sample data
 
-If you type a line there and press **Keep this page**, Fiveyearsbook:
+In **Settings → Explore & reset**, click **Load sample journal** to populate five years of realistic sample entries plus future notes. Sample entries have IDs starting with `fyb-sample-` and can be removed in one click with **Remove sample entries** — your own entries are never touched. A local snapshot is saved before both actions.
 
-1. Saves that line into your real local journal for today's date (after the SQLite engine finishes initializing).
-2. Persists it to IndexedDB immediately.
-3. Navigates you to the Five-Year Log with today's page open.
+## Guided tour & first-visit onboarding
 
-## Try the sample journal
+The tour is a short, 6-step walkthrough with one highlighted area per step:
 
-Want to see what five years of overlapping memories, heatmaps, and streaks feel like before committing your own?
+1. The Five-Year Log (date toolbar)
+2. Write & daily question (today's card)
+3. Search
+4. Streaks & insights
+5. Start year preferences
+6. SQLite `.zip` backups
 
-1. Go to **Settings** (`/app/settings`).
-2. Scroll to **Explore & reset** and click **Load sample journal**.
-3. Your Five-Year Log span is automatically set to the current year plus the previous four so the sample years fill the columns.
+**Starting the tour:**
+- Click **Take a tour** on the landing page, in the app sidebar, or in **Settings → App tour & shortcuts**.
+- Visit `/app?tour=1` (or `https://app.fiveyearsbook.com/?tour=1` on a subdomain). The `tour=1` URL parameter is removed automatically when the tour closes.
 
-**Your real entries are never touched.** Sample entries have IDs prefixed with `fyb-sample-`. Clicking **Remove sample entries** in Settings removes only those IDs, and an automatic snapshot is taken both before loading and before removing.
+**Controls:** click **Next / Back**, press **`→` / `←`**, or press **`Esc`** to close. The card appears next to the highlighted element and text only becomes visible once the highlight is measured.
 
-## Search (typos welcome)
-
-Search (`/`) uses fuzzy matching on top of exact and prefix matching — misspelled words like `freind` still find `friend`, and `firsst` finds `first`. Results rank exact phrases first, then exact words, prefixes, and close typos, and highlight the actual matched words in the entry. Filter by year or tag, and sort by **Best match**, newest, or oldest.
-
-## Guided tour
-
-Fiveyearsbook includes a built-in, 6-step interactive tour focused on the core features with **one spotlight per step**: Five-Year Log → Write & daily question → Search → Streaks & Insights → Start-year preferences → SQLite `.zip` backups.
-
-### How it appears on a first visit (industry standard)
-
-Following standard SaaS onboarding practice (like Linear, Notion, and Intercom):
-
-- **No forced modal on the homepage.** First-time visitors on the landing page are never interrupted by an automatic walkthrough — they have a prominent **Take a tour** button when they want it.
-- **One-time, non-blocking welcome card in the app.** The first time someone opens the application (and only the first time), a small welcome card appears in the bottom-right corner offering **Start tour** or **Start writing**. It never blocks the page.
-- **Never nagged twice.** Starting or dismissing that card writes a flag (`fyb.onboarding.v1`) to `localStorage`, so repeat visits never show it again. You can always launch the tour manually later.
-
-You can start it in four ways:
-
-1. Click **Take a tour** on the landing page (hero, Features, Shortcuts section, or footer CTA) — it opens the app with `?tour=1`.
-2. Click **Take a tour** in the left sidebar of the app (also reachable from **Settings → App tour & shortcuts**).
-3. Open **Keyboard shortcuts (`?`)** and click **Take the guided tour**.
-4. Visit `/app?tour=1` (or `https://app.fiveyearsbook.com/?tour=1`) directly.
-
-During the tour:
-
-- Steps appear instantly with a docked bottom card — copy only becomes visible once its spotlight targets are measured, so text and highlight never drift apart.
-- Both the relevant **sidebar link** and the **page section** are spotlighted together (and the sidebar link turns active). On small mobile screens only visible page elements are outlined.
-- Click **Next** / **Back** or press **`→` / `←`** to move between steps.
-- Press **`Esc`** or click **Skip tour** / **`×`** to close the tour (and remove `tour=1` from the URL).
-- Click **Done** on the last step to return to normal writing.
+**First-visit welcome card:** the app never opens a blocking tour modal on its own. The first time someone enters the application, a small non-blocking card in the bottom-right offers **Start tour** or **Start writing**. Once dismissed or started, it is recorded in `localStorage` (`fyb.onboarding.v1`) and never shown again.
 
 ## Keyboard shortcuts
 
-Press **`?`** anywhere inside the app (when not typing in a field) to open the shortcuts dialog. You can also click the **keyboard icon** in the app top bar, the keyboard icon next to *Take a tour* in the sidebar, or open **Settings → App tour & shortcuts**. A reference table is also on the landing page (`#shortcuts`).
+Press **`?`** inside the app to open the shortcuts dialog (or click the keyboard icon in the top bar). The homepage also has a **Shortcuts** button. The single source of truth for this list is `src/lib/shortcuts.ts`.
 
-The list is rendered from a single source of truth (`src/lib/shortcuts.ts`), so the modal and homepage table never drift.
-
-| Shortcut | Action | Where |
+| Shortcut | Action | Scope |
 | --- | --- | --- |
-| `?` | Open the keyboard shortcuts dialog | Anywhere in the app (not while typing) |
-| `/` | Open Search and focus the search box | Anywhere in the app (not while typing) |
-| `Escape` | Close dialog / tour, or cancel an open editor | Editor / modal / tour |
-| `Tab` | Move through interactive controls (focus is trapped inside open modals) | Dialogs |
-| `Ctrl+S` / `Cmd+S` | Save the entry in the focused editor | Inside an entry editor |
-| `Ctrl+Enter` / `Cmd+Enter` | Save the entry in the focused editor | Inside an entry editor |
-| `Enter` or `,` | Commit the current tag | Tag input inside an editor |
-| `T` | Jump to today's date | Five-Year Log (not while typing) |
-| `[` | Previous day | Five-Year Log (not while typing) |
-| `]` | Next day | Five-Year Log (not while typing) |
+| `?` | Open keyboard shortcuts dialog | Anywhere in the app (not while typing) |
+| `/` | Open Search and focus input | Anywhere in the app (not while typing) |
+| `Escape` | Close dialog / tour, or cancel editor | Dialogs, editors, tour |
+| `Tab` | Cycle focus inside open dialogs | Dialogs |
+| `Ctrl+S` / `⌘+S` | Save entry | Focused entry editor |
+| `Ctrl+Enter` / `⌘+Enter` | Save entry | Focused entry editor |
+| `Enter` or `,` | Add tag | Tag field in editor |
+| `T` | Jump to today | Five-Year Log (not while typing) |
+| `[` / `]` | Previous day / next day | Five-Year Log (not while typing) |
 | `→` / `←` | Next / previous tour step | During the guided tour |
 
-## Installing as an app & using it offline (PWA)
+## Installing as an app & offline use
 
-Fiveyearsbook is a Progressive Web App:
+Fiveyearsbook is a Progressive Web App. After loading it once online over HTTPS (or localhost), the service worker has cached the app shell and the SQLite WebAssembly engine, so **it opens and saves entries with no internet connection**.
 
-- After your first online visit, a **service worker** precaches the app shell, the hashed JavaScript and CSS bundles, and the **SQLite WebAssembly engine**. Once loaded once, it opens and saves entries even with your internet turned off (fonts are cached too and fall back to system fonts if offline before download).
-- **Install on desktop (Chrome / Edge / Brave / Arc):** use **Settings → Appearance → Install on your device** → **Install app** when available, or click the install icon on the right side of the browser address bar.
-- **Install on Android:** browser menu (**⋮**) → **Install app** / **Add to Home screen**.
-- **Install on iPhone / iPad (Safari):** **Share** button → **Add to Home Screen**.
-- App icons (192px, 512px, maskable, and Apple touch icon) are generated by `scripts/generate-icons.mjs` and live in `public/`.
+- **Desktop (Chrome, Edge, Brave, Arc):** use **Settings → Appearance → Install on your device** → **Install app** (shown when the browser exposes an install prompt), or the browser's install icon in the address bar.
+- **Android:** browser menu (**⋮**) → **Install app** or **Add to Home screen**.
+- **iPhone / iPad (Safari):** **Share** → **Add to Home Screen**.
 
-> [!NOTE]
-> Offline service worker support requires a production build served over **HTTPS** (or `localhost`) — it is intentionally not registered on `npm run dev` so development never serves stale code. On custom domains, keep **Always Use HTTPS** enabled.
-
-## Draft protection
-
-New entries you are typing are continuously saved as a **browser draft** in `localStorage` under a key like `fyb.draft.new-2026-12-31`.
-
-- If you close the tab by accident before clicking Save, reopening the editor for that date restores your unsaved text, tags, and mood.
-- Drafts are cleared automatically when you save (or when a brand-new empty entry is cancelled).
-- Drafts are local convenience state — they are **not** part of `.zip` exports until you press Save.
-
-## Multi-tab & multi-device
-
-- **Multiple tabs on the same browser:** Fiveyearsbook uses a `BroadcastChannel` (`fiveyearsbook-sync-v1`) to notify other open tabs after every save. Other tabs reload the latest SQLite bytes from IndexedDB automatically, so you don't overwrite yourself.
-- **Between devices (for example laptop and phone):** Because Fiveyearsbook is local-first without a server, devices do not sync silently. Move data intentionally using **Export `.zip` → Import → Merge**. Merge is designed to combine backups safely without duplicating entries. See [Backups & data](05-backups-and-data.md).
-
-## Building a gentle ritual
-
-Five-year journals fail when they demand perfection. A few suggestions:
-
-- **Lower the bar to one honest line.** *"Tired, made soup, called Sam."* beats an unwritten masterpiece. One line is enough to light up your heatmap and keep a streak alive.
-- **Turn on a prompt that fits your mood.** Classic daily questions repeat on the exact same `MM-DD` every year, so next December 31 you'll answer the same question you answered today.
-- **Fill gaps without shame.** Click any past year on a blank day and write *"Looking back, I think we were…"* Memory is a valid way to fill a page.
-- **Back up on a schedule.** Click the top-bar **Backup .zip** button once a week, or set a monthly reminder to save an encrypted backup to two different places.
+If the install button is not shown, the browser either doesn't support programmatic prompts or the app is already installed — use the browser menu instructions above.
