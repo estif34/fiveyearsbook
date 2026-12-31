@@ -1,0 +1,176 @@
+# Deployment
+
+Fiveyearsbook is a **static single-page application (SPA)** — a folder of HTML, CSS, JS, and one `.wasm` binary. You can host it on any static host, CDN, or your own Nginx/Caddy server.
+
+## Target architecture
+
+We recommend this production layout:
+
+- `https://fiveyearsbook.com/` → **Landing page** (marketing homepage)
+- `https://fiveyearsbook.com/docs` → **DOCS** site
+- `https://app.fiveyearsbook.com/` → **Main application**, opening directly into the Five-Year Log
+
+Both hostnames serve the **exact same `dist/` build**. The app decides what to render from `window.location.hostname`:
+
+- Host starts with `app.` → router mounts the application at `/` (`/`, `/calendar`, `/insights`, `/memories`, `/search`, `/settings`). Visiting `/docs` on the app subdomain redirects to `https://fiveyearsbook.com/docs`.
+- Any other host → `/` is the landing page, `/app` is the application, `/docs` is DOCS.
+
+This means `https://fiveyearsbook.com/app` **also works** as a fallback URL on the root domain.
+
+## 1. Build locally
+
+```bash
+npm ci
+npm run build
+```
+
+Output is in `dist/`:
+
+- `dist/index.html` — entry HTML (note the inline pre-paint theme script that prevents dark-mode flash)
+- `dist/assets/index-*.js`, `dist/assets/index-*.css` — content-hashed bundles
+- `dist/assets/sql-wasm-*.wasm` — SQLite engine
+- `dist/favicon.svg`, `dist/_redirects`, `dist/robots.txt`, `dist/sitemap.xml`
+
+## 2. SPA fallback (required)
+
+Because Fiveyearsbook uses `BrowserRouter` (clean URLs, no `#`), any route like `/app/settings` or `/docs/05-backups-and-data` must return `index.html` with HTTP 200 on a hard refresh — while real static assets (`.js`, `.css`, `.wasm`, `.svg`) are served directly.
+
+### Cloudflare Pages / Netlify
+
+Already handled! `public/_redirects` is copied into `dist/` during build:
+
+```
+/*    /index.html   200
+```
+
+### Vercel
+
+Add a `vercel.json` at the repository root:
+
+```json
+{
+  "rewrites": [
+    { "source": "/((?!assets/|favicon.svg|robots.txt|sitemap.xml).*)", "destination": "/index.html" }
+  ]
+}
+```
+
+### Nginx (recommended self-hosted setup)
+
+Serve the **same `dist` directory** from two `server` blocks. Both use `try_files $uri $uri/ /index.html` — client-side hostname detection handles the rest.
+
+```nginx
+# HTTP -> HTTPS redirect
+server {
+    listen 80;
+    listen [::]:80;
+    server_name fiveyearsbook.com www.fiveyearsbook.com app.fiveyearsbook.com;
+    return 301 https://$host$request_uri;
+}
+
+# Main domain: landing page + /docs + /app fallback
+server {
+    listen 443 ssl http2;
+    server_name fiveyearsbook.com www.fiveyearsbook.com;
+
+    root /var/www/fiveyearsbook/dist;
+    index index.html;
+
+    ssl_certificate     /etc/letsencrypt/live/fiveyearsbook.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/fiveyearsbook.com/privkey.pem;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml application/wasm;
+
+    # Never cache index.html so deploys take effect immediately
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+    }
+
+    # Hashed Vite assets can be cached immutably for a year
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
+
+# App subdomain: same build, opens straight into Five-Year Log
+server {
+    listen 443 ssl http2;
+    server_name app.fiveyearsbook.com;
+
+    root /var/www/fiveyearsbook/dist;
+    index index.html;
+
+    ssl_certificate     /etc/letsencrypt/live/fiveyearsbook.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/fiveyearsbook.com/privkey.pem;
+
+    location = /index.html {
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        # Keep the private journal out of public search indexes
+        add_header X-Robots-Tag "noindex, nofollow" always;
+    }
+
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    location / {
+        add_header X-Robots-Tag "noindex, nofollow" always;
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+> [!TIP]
+> Issue a certificate covering both names with Certbot: `certbot --nginx -d fiveyearsbook.com -d www.fiveyearsbook.com -d app.fiveyearsbook.com`. TLS (HTTPS) is also required for Web Crypto (`crypto.subtle`) on non-localhost origins — without HTTPS, encrypted backups won't work in most browsers.
+
+## 3. DNS configuration for `fiveyearsbook.com` and `app.fiveyearsbook.com`
+
+Add DNS records at your registrar/DNS provider:
+
+| Type | Name / Host | Value / Target | Purpose |
+| --- | --- | --- | --- |
+| `A` (or `ALIAS`/`ANAME` at root) | `@` | Your server's IPv4 address (or host's root IP) | `fiveyearsbook.com` → landing + `/docs` |
+| `CNAME` | `www` | `fiveyearsbook.com` | Redirects `www.fiveyearsbook.com` |
+| `CNAME` | `app` | `fiveyearsbook.com` (if same server) or your host's target (e.g. `<project>.pages.dev` / `<project>.netlify.app`) | `app.fiveyearsbook.com` → the app |
+
+**On Cloudflare Pages:** in your Pages project → *Custom domains*, add **both** `fiveyearsbook.com` and `app.fiveyearsbook.com`. Cloudflare creates the CNAME records automatically if your DNS is hosted on Cloudflare, and provisions certificates for both.
+
+**On Netlify:** add `fiveyearsbook.com`, `www.fiveyearsbook.com`, and `app.fiveyearsbook.com` under *Domain management*, then point `app` CNAME to your Netlify site hostname.
+
+## 4. GitHub Pages (free preview URL before DNS is ready)
+
+This repository includes `.github/workflows/deploy-pages.yml` which builds and deploys to GitHub Pages.
+
+### How GitHub Pages deployment works
+
+- GitHub Pages serves project sites under a subpath like `/fiveyearsbook/` unless a custom domain is set.
+- The workflow therefore runs `VITE_BASE=/fiveyearsbook/ npm run build` so asset URLs, router `basename`, and WASM paths all include `/fiveyearsbook/`.
+- It copies `dist/index.html` to `dist/404.html` so GitHub Pages serves the SPA for client-side routes (`/fiveyearsbook/app/insights`, `/fiveyearsbook/docs/…`) instead of showing a 404 page.
+- On `https://estif34.github.io/fiveyearsbook/`, the landing page is at `/fiveyearsbook/`, the app at `/fiveyearsbook/app`, and DOCS at `/fiveyearsbook/docs` — and `appTarget()` keeps all links inside that origin.
+
+### Enabling GitHub Pages
+
+1. Push the repository to GitHub.
+2. Run once with `gh` CLI (or in GitHub Settings → Pages → Build and deployment → Source → **GitHub Actions**):
+   ```bash
+   gh api repos/estif34/fiveyearsbook/pages \
+     --method POST \
+     -f build_type=workflow
+   ```
+3. Every push to `main` runs tests and publishes to GitHub Pages automatically.
+
+### Switching GitHub Pages to `fiveyearsbook.com` later
+
+When you are ready to serve from GitHub Pages on your custom domains:
+
+1. Point DNS `A`/`CNAME` records for `fiveyearsbook.com` to GitHub Pages IPs and `app` CNAME to `estif34.github.io`.
+2. Add `public/CNAME` containing `fiveyearsbook.com`, and add `app.fiveyearsbook.com` as a second custom domain via GitHub's Pages API/UI (note: GitHub Pages natively binds one `CNAME` domain per site, so for two custom domains — `fiveyearsbook.com` and `app.fiveyearsbook.com` — **Cloudflare Pages, Netlify, or your own Nginx/VPS is simpler and cleaner**).
+3. With `base` back to `/` (default when `VITE_BASE` is unset), rebuild and deploy.
+
+> [!IMPORTANT]
+> Do not commit `public/CNAME` until your DNS actually points at the hosting provider — otherwise GitHub Pages switches its canonical URL immediately, before your domain resolves.

@@ -1,0 +1,259 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Hash, Save, Tag, X } from 'lucide-react';
+import type { JournalEntry } from '../lib/types';
+import { useJournal } from '../context/JournalContext';
+import { useToast } from '../context/ToastContext';
+import { countWords } from '../lib/stats';
+import { normalizeTags } from '../lib/db';
+import { formatFullDate } from '../lib/date';
+
+export const MOODS: { value: number; label: string; color: string }[] = [
+  { value: 1, label: 'Heavy', color: '#7d8794' },
+  { value: 2, label: 'Low', color: '#7b94a8' },
+  { value: 3, label: 'Okay', color: '#c2a265' },
+  { value: 4, label: 'Good', color: '#6f9e79' },
+  { value: 5, label: 'Bright', color: '#c95c33' },
+];
+
+interface EntryEditorProps {
+  date: string;
+  entry?: JournalEntry | null;
+  initialPromptText?: string | null;
+  compact?: boolean;
+  autoFocus?: boolean;
+  onSaved?: (entry: JournalEntry | null) => void;
+  onCancel?: () => void;
+}
+
+function draftKey(date: string, entryId?: string) {
+  return `fyb.draft.${entryId || 'new-' + date}`;
+}
+
+export function EntryEditor({
+  date,
+  entry,
+  initialPromptText,
+  compact = false,
+  autoFocus = true,
+  onSaved,
+  onCancel,
+}: EntryEditorProps) {
+  const { saveEntry, settings } = useJournal();
+  const { toast } = useToast();
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const [content, setContent] = useState(entry?.content ?? '');
+  const [mood, setMood] = useState<number | null>(entry?.mood ?? null);
+  const [tags, setTags] = useState<string[]>(entry?.tags ?? []);
+  const [tagDraft, setTagDraft] = useState('');
+  const [promptText, setPromptText] = useState<string | null>(entry?.promptText ?? initialPromptText ?? null);
+  const [hasDraft, setHasDraft] = useState(false);
+
+  // Restore unsaved local draft if present.
+  useEffect(() => {
+    if (entry) return;
+    try {
+      const saved = localStorage.getItem(draftKey(date));
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.content && typeof parsed.content === 'string') {
+          setContent(parsed.content);
+          if (Array.isArray(parsed.tags)) setTags(parsed.tags);
+          if (parsed.mood) setMood(parsed.mood);
+          if (parsed.promptText) setPromptText(parsed.promptText);
+          setHasDraft(true);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date, entry?.id]);
+
+  // Persist draft locally on keystrokes for new entries (and modified existing ones).
+  useEffect(() => {
+    const baseContent = entry?.content ?? '';
+    if (!content && mood === null && tags.length === 0) {
+      try { localStorage.removeItem(draftKey(date, entry?.id)); } catch { /* ignore */ }
+      return;
+    }
+    if (content === baseContent && !hasDraft && !entry) {
+      // Only persist non-empty new text.
+    }
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(
+          draftKey(date, entry?.id),
+          JSON.stringify({ content, mood, tags, promptText }),
+        );
+      } catch {
+        // ignore
+      }
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [content, mood, tags, promptText, date, entry?.id, entry?.content, hasDraft]);
+
+  // Auto-resize textarea
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(el.scrollHeight, compact ? 72 : settings.entryStyle === 'compact' ? 68 : 120)}px`;
+  }, [content, compact, settings.entryStyle]);
+
+  useEffect(() => {
+    if (autoFocus && textareaRef.current) {
+      const el = textareaRef.current;
+      el.focus({ preventScroll: true });
+      const len = el.value.length;
+      el.setSelectionRange(len, len);
+    }
+  }, [autoFocus]);
+
+  const addTagFromDraft = () => {
+    const parts = tagDraft.split(/[,#\s]+/).filter(Boolean);
+    if (!parts.length) return;
+    setTags((prev) => normalizeTags([...prev, ...parts]));
+    setTagDraft('');
+  };
+
+  const clearDraft = () => {
+    try {
+      localStorage.removeItem(draftKey(date, entry?.id));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSave = () => {
+    try {
+      const saved = saveEntry({
+        id: entry?.id,
+        date,
+        content,
+        mood,
+        tags,
+        promptId: promptText ? entry?.promptId || 'custom' : null,
+        promptText,
+      });
+      clearDraft();
+      setHasDraft(false);
+      if (saved) toast('Saved to your journal.', 'success');
+      else toast('Entry removed because it was empty.', 'info');
+      onSaved?.(saved);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not save entry', 'error');
+    }
+  };
+
+  const handleCancel = () => {
+    if (!entry && !content.trim()) clearDraft();
+    onCancel?.();
+  };
+
+  const isDirty = entry
+    ? content !== entry.content || mood !== entry.mood || JSON.stringify(tags) !== JSON.stringify(entry.tags) || promptText !== entry.promptText
+    : content.trim().length > 0 || mood !== null || tags.length > 0;
+
+  return (
+    <div className={`entry-editor ${compact ? 'compact' : ''}`}>
+      {date && !entry && (
+        <div className="editor-date-line">{formatFullDate(date)}</div>
+      )}
+      {promptText && (
+        <div className="editor-prompt-chip">
+          <span>“{promptText}”</span>
+          <button type="button" onClick={() => setPromptText(null)} aria-label="Detach question" title="Detach question">
+            <X size={12} />
+          </button>
+        </div>
+      )}
+      <textarea
+        ref={textareaRef}
+        className="entry-textarea"
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        placeholder={settings.entryStyle === 'compact' ? 'One honest line is plenty…' : 'What happened today? One line is plenty — or write as much as you like…'}
+        aria-label={`Journal entry for ${date}`}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && (e.key === 's' || e.key === 'Enter')) {
+            e.preventDefault();
+            if (isDirty || !entry) handleSave();
+          } else if (e.key === 'Escape' && onCancel) {
+            e.preventDefault();
+            handleCancel();
+          }
+        }}
+      />
+      <div className="editor-toolbar">
+        <div className="editor-moods" role="group" aria-label="Mood (optional)">
+          {MOODS.map((m) => (
+            <button
+              key={m.value}
+              type="button"
+              className={`mood-dot ${mood === m.value ? 'selected' : ''}`}
+              style={{ ['--mood-color' as string]: m.color }}
+              onClick={() => setMood(mood === m.value ? null : m.value)}
+              title={`${m.label} (optional)`}
+              aria-label={`Mood: ${m.label}`}
+              aria-pressed={mood === m.value}
+            >
+              <span />
+            </button>
+          ))}
+          <span className="mood-caption">{mood ? MOODS.find((m) => m.value === mood)?.label : 'Mood'}</span>
+        </div>
+        <div className="editor-tags-inline">
+          <Tag size={13} className="muted-icon" />
+          <input
+            value={tagDraft}
+            onChange={(e) => setTagDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault();
+                addTagFromDraft();
+              } else if (e.key === 'Backspace' && !tagDraft && tags.length) {
+                setTags((prev) => prev.slice(0, -1));
+              }
+            }}
+            onBlur={() => { if (tagDraft.trim()) addTagFromDraft(); }}
+            placeholder="Add tag + Enter"
+            aria-label="Add tag"
+            className="tag-inline-input"
+          />
+        </div>
+      </div>
+      {tags.length > 0 && (
+        <div className="editor-tag-chips">
+          {tags.map((t) => (
+            <button key={t} type="button" className="badge-tag editor-tag-chip" onClick={() => setTags(tags.filter((x) => x !== t))} title="Remove tag">
+              #{t} <X size={10} />
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="editor-footer">
+        <span className="editor-meta-left">
+          {countWords(content)} {countWords(content) === 1 ? 'word' : 'words'}
+          {hasDraft && !isDirty ? ' · draft restored' : isDirty && !entry ? ' · draft kept locally' : ''}
+        </span>
+        <div className="editor-actions">
+          {onCancel && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={handleCancel}>
+              Cancel
+            </button>
+          )}
+          <button type="button" className="btn btn-primary btn-sm" onClick={handleSave} disabled={!isDirty && Boolean(entry)}>
+            <Save size={13} />
+            {entry ? 'Save changes' : 'Save entry'}
+            <kbd className="kbd-hint">⌘/Ctrl S</kbd>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TagIcon({ size = 13 }: { size?: number }) {
+  return <Hash size={size} />;
+}

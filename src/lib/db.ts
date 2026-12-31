@@ -367,6 +367,8 @@ export class JournalDatabase {
       exactContentKeys.add(`${e.date}::${e.content.trim()}`);
     }
 
+    const assignedIds = new Set<string>(existingById.keys());
+
     this.db.run('BEGIN TRANSACTION');
     try {
       for (const raw of incoming) {
@@ -397,11 +399,16 @@ export class JournalDatabase {
           skipped++;
         } else {
           const now = new Date().toISOString();
+          const newId =
+            typeof raw.id === 'string' && raw.id.trim().length > 0 && !assignedIds.has(raw.id)
+              ? raw.id
+              : createId();
+          assignedIds.add(newId);
           this.db.run(
             `INSERT INTO entries (id, date, content, mood, tags, prompt_id, prompt_text, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
-              createId(),
+              newId,
               raw.date,
               raw.content,
               raw.mood != null && raw.mood >= 1 && raw.mood <= 5 ? raw.mood : null,

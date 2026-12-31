@@ -1,0 +1,415 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  Hourglass,
+  PenLine,
+  Plus,
+  RotateCcw,
+  Rows3,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { useJournal } from '../../context/JournalContext';
+import {
+  addDays,
+  computeSpan,
+  dayOfYear,
+  daysInYear,
+  diffDays,
+  formatMonthDay,
+  formatShortDate,
+  formatWeekday,
+  getWeekInfo,
+  isValidDateKey,
+  makeDateKey,
+  monthDayOf,
+  parseDateKey,
+  todayKey,
+  yearOf,
+} from '../../lib/date';
+import { getPromptForDate } from '../../lib/prompts';
+import { computeSpanProgress } from '../../lib/stats';
+import { EntryCard } from '../../components/EntryCard';
+import { EntryEditor } from '../../components/EntryEditor';
+import { AppLink } from '../../components/AppLink';
+import { LogDatePicker } from '../../components/LogDatePicker';
+import { appTarget } from '../../lib/urls';
+import type { JournalEntry } from '../../lib/types';
+
+const LAYOUT_KEY = 'fyb.logLayout.v1';
+
+export function FiveYearLogPage() {
+  const { entries, settings, getEntriesForDate } = useJournal();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const today = todayKey();
+  const thisYear = yearOf(today);
+
+  const initialDate = useMemo(() => {
+    const param = searchParams.get('date');
+    return param && isValidDateKey(param) ? param : today;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [selectedDate, setSelectedDateState] = useState(initialDate);
+  const [spanOffset, setSpanOffset] = useState(0);
+  const [layout, setLayout] = useState<'columns' | 'stack'>(() => {
+    try {
+      const saved = localStorage.getItem(LAYOUT_KEY);
+      if (saved === 'columns' || saved === 'stack') return saved;
+    } catch { /* ignore */ }
+    return typeof window !== 'undefined' && window.innerWidth < 1200 ? 'stack' : 'columns';
+  });
+  const [promptDismissed, setPromptDismissed] = useState(false);
+  const [dismissedAutoDates, setDismissedAutoDates] = useState<Set<string>>(() => new Set());
+  const [openDates, setOpenDates] = useState<Map<string, string | null>>(() => new Map());
+  const navigate = useNavigate();
+  const editorRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+
+  const writeParam = searchParams.get('write');
+
+  // React to URL ?date= changes (e.g. from search results or heatmap clicks while already mounted).
+  useEffect(() => {
+    const param = searchParams.get('date');
+    if (param && isValidDateKey(param) && param !== selectedDate) {
+      setSelectedDateState(param);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
+
+  // Handle ?write=1 (e.g. coming from landing page "Write to your 2031 self").
+  useEffect(() => {
+    if (writeParam === '1') {
+      const md = monthDayOf(selectedDate);
+      const targetYear = yearOf(selectedDate);
+      if (!baseYears().includes(targetYear)) {
+        // If requested year is outside current window, adjust span offset so it's visible.
+        const offsetYears = Math.floor((targetYear - baseStartYear()) / 5) * 5;
+        setSpanOffset(offsetYears);
+      }
+      setOpenDates((prev) => {
+        const next = new Map(prev);
+        if (!next.has(selectedDate)) next.set(selectedDate, prompt?.text ?? null);
+        return next;
+      });
+      setTimeout(() => {
+        const el = editorRefs.current.get(selectedDate);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [writeParam, selectedDate]);
+
+  // Reset span offset when user changes start-year preference in settings.
+  useEffect(() => {
+    setSpanOffset(0);
+  }, [settings.spanPreset, settings.customStartYear]);
+
+  const baseSpan = computeSpan(settings.spanPreset, settings.customStartYear);
+  function baseStartYear() {
+    return computeSpan(settings.spanPreset, settings.customStartYear).startYear;
+  }
+  function baseYears() {
+    return computeSpan(settings.spanPreset, settings.customStartYear).years;
+  }
+
+  const viewStartYear = baseSpan.startYear + spanOffset;
+  const years = [0, 1, 2, 3, 4].map((i) => viewStartYear + i);
+  const monthDay = monthDayOf(selectedDate);
+  const monthDayLabel = formatMonthDay(selectedDate);
+  const week = getWeekInfo(selectedDate, settings.weekConvention, settings.weekStart);
+  const doy = dayOfYear(selectedDate);
+  const diy = daysInYear(yearOf(selectedDate));
+  const prompt = getPromptForDate(selectedDate, settings.promptMode, settings.customPrompts);
+
+  const spanProgress = computeSpanProgress(viewStartYear, entries, today);
+
+  const setSelectedDate = (next: string, push = true) => {
+    if (!isValidDateKey(next)) return;
+    setSelectedDateState(next);
+    const params = new URLSearchParams();
+    params.set('date', next);
+    setSearchParams(params, { replace: !push });
+  };
+
+  const changeLayout = (next: 'columns' | 'stack') => {
+    setLayout(next);
+    try { localStorage.setItem(LAYOUT_KEY, next); } catch { /* ignore */ }
+  };
+
+  const openEditorFor = (dateKey: string, withPrompt: boolean) => {
+    setOpenDates((prev) => {
+      const next = new Map(prev);
+      next.set(dateKey, withPrompt && prompt ? prompt.text : null);
+      return next;
+    });
+  };
+
+  const closeEditorFor = (dateKey: string) => {
+    setOpenDates((prev) => {
+      const next = new Map(prev);
+      next.delete(dateKey);
+      return next;
+    });
+  };
+
+  const relativeDayLabel = () => {
+    const diff = diffDays(selectedDate, today);
+    if (diff === 0) return 'Today';
+    if (diff === -1) return 'Yesterday';
+    if (diff === 1) return 'Tomorrow';
+    return `${formatWeekday(selectedDate, true)} · ${formatShortDate(selectedDate)}, ${yearOf(selectedDate)}`;
+  };
+
+  return (
+    <div>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">Five-Year Log</h1>
+          <p className="page-subtitle">
+            {monthDayLabel} across five years — read what came before, write for now, leave a note for what’s ahead.
+          </p>
+        </div>
+        <div className="page-head-actions">
+          <AppLink to="/settings" className="btn btn-ghost btn-sm">
+            <SlidersHorizontal size={14} /> Change start year
+          </AppLink>
+        </div>
+      </div>
+
+      <div className="log-toolbar">
+        <div className="log-date-nav">
+          <button type="button" className="icon-btn" onClick={() => setSelectedDate(addDays(selectedDate, -1))} aria-label="Previous day" title="Previous day">
+            <ChevronLeft size={20} />
+          </button>
+          <LogDatePicker
+            dateKey={selectedDate}
+            today={today}
+            onSelectDate={(date, openEditor) => {
+              if (openEditor) {
+                const t = appTarget(`?date=${date}&write=1`);
+                if (t.external) window.location.href = t.href;
+                else navigate(t.href);
+              } else {
+                setSelectedDate(date);
+              }
+            }}
+          />
+          <button type="button" className="icon-btn" onClick={() => setSelectedDate(addDays(selectedDate, 1))} aria-label="Next day" title="Next day">
+            <ChevronRight size={20} />
+          </button>
+          {selectedDate !== today && (
+            <button type="button" className="btn btn-subtle btn-sm" onClick={() => setSelectedDate(today)} style={{ marginLeft: 6 }}>
+              Today
+            </button>
+          )}
+        </div>
+
+        <div className="log-meta-pills">
+          <span className="pill pill-accent pill-mono" title={week.convention === 'iso' ? `ISO-8601 week ${week.week} of ${week.totalWeeks}` : `Calendar week ${week.week} of ${week.totalWeeks}`}>
+            {week.label}
+          </span>
+          <span className="pill pill-mono" title={`Day ${doy} of ${diy} in ${yearOf(selectedDate)}`}>
+            {relativeDayLabel() === 'Today' || relativeDayLabel() === 'Yesterday' || relativeDayLabel() === 'Tomorrow' ? relativeDayLabel() : `Day ${doy}/${diy}`}
+          </span>
+          <div className="segmented" role="group" aria-label="Log layout">
+            <button type="button" className={layout === 'columns' ? 'active' : ''} onClick={() => changeLayout('columns')} title="Five columns side by side">
+              <Columns3 size={14} /> <span className="hide-small">Columns</span>
+            </button>
+            <button type="button" className={layout === 'stack' ? 'active' : ''} onClick={() => changeLayout('stack')} title="Stacked year rows">
+              <Rows3 size={14} /> <span className="hide-small">Stack</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="span-bar">
+        <div className="span-bar-left">
+          <span>
+            Viewing span <strong style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>{viewStartYear} – {viewStartYear + 4}</strong>
+            {' · '}
+            {viewStartYear === baseSpan.startYear ? presetLabel(settings.spanPreset) : 'custom window'}
+          </span>
+          {viewStartYear === todayYearInSpan(spanProgress) && spanProgress.status === 'active' && (
+            <span className="pill" style={{ fontSize: 11 }}>
+              Year {spanProgress.activeYearOfFive} of 5 · {spanProgress.percent}% through span
+            </span>
+          )}
+        </div>
+        <div className="span-shift-btns">
+          {spanOffset !== 0 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setSpanOffset(0)} title="Reset to your default start-year preference">
+              <RotateCcw size={13} /> Reset
+            </button>
+          )}
+          <button type="button" className="btn btn-subtle btn-sm" onClick={() => setSpanOffset((o) => o - 5)}>
+            −5 years
+          </button>
+          <button type="button" className="btn btn-subtle btn-sm" onClick={() => setSpanOffset((o) => o + 5)}>
+            +5 years
+          </button>
+        </div>
+      </div>
+
+      {settings.promptMode !== 'off' && !promptDismissed && prompt && (
+        <div className="prompt-banner">
+          <div>
+            <div className="prompt-banner-cat">Question for {monthDayLabel} · returns every year</div>
+            <p className="prompt-banner-text">“{prompt.text}”</p>
+          </div>
+          <div className="prompt-banner-actions">
+            {(() => {
+              const targetYear = years.includes(thisYear) && selectedDate === today ? thisYear : years.includes(yearOf(selectedDate)) ? yearOf(selectedDate) : years.includes(thisYear) ? thisYear : years[4];
+              const targetDate = makeDateKey(targetYear, monthDay);
+              return (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEditorFor(targetDate, true)}>
+                  <Sparkles size={13} /> Answer question
+                </button>
+              );
+            })()}
+            <button type="button" className="icon-btn" onClick={() => setPromptDismissed(true)} aria-label="Hide question for now" title="Hide for now">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className={layout === 'columns' ? 'log-grid' : 'log-stack'}>
+        {years.map((year, idx) => {
+          const targetDate = makeDateKey(year, monthDay);
+          const columnEntries = getEntriesForDate(targetDate).filter((e) => e.content.trim().length > 0);
+          const isCurrentYear = year === thisYear;
+          const isPast = year < thisYear;
+          const isFuture = year > thisYear;
+          const isExplicitOpen = openDates.has(targetDate);
+          const autoOpenToday = isCurrentYear && selectedDate === today && targetDate === today && columnEntries.length === 0 && !dismissedAutoDates.has(targetDate);
+          const showEditor = isExplicitOpen || autoOpenToday;
+
+          return (
+            <section
+              key={year}
+              className={`year-column ${isCurrentYear ? 'is-current-year' : ''} ${isPast ? 'is-past' : ''} ${isFuture ? 'is-future' : ''}`}
+              aria-label={`Year ${year}`}
+            >
+              <header className="year-col-head">
+                <div className="year-col-topline">
+                  <span className="year-col-year">{year}</span>
+                  <span className="year-col-index">Y{idx + 1}</span>
+                </div>
+                <div className="year-col-chips">
+                  {isCurrentYear ? (
+                    <span className="chip-mini now">This year{yearOf(selectedDate) === thisYear ? '' : ''}</span>
+                  ) : isPast ? (
+                    <span className="chip-mini">{thisYear - year}y ago</span>
+                  ) : (
+                    <span className="chip-mini future">
+                      <Hourglass size={10} /> {year - thisYear}y ahead
+                    </span>
+                  )}
+                  {columnEntries.length > 0 && (
+                    <span className="year-col-subnote">
+                      {columnEntries.length} {columnEntries.length === 1 ? 'note' : 'notes'}
+                    </span>
+                  )}
+                </div>
+              </header>
+
+              <div className="year-col-body">
+                {columnEntries.map((entry: JournalEntry) => (
+                  <EntryCard key={entry.id} entry={entry} compact={layout === 'columns'} />
+                ))}
+
+                {showEditor ? (
+                  <div
+                    ref={(el) => {
+                      if (el) editorRefs.current.set(targetDate, el);
+                      else editorRefs.current.delete(targetDate);
+                    }}
+                  >
+                    <EntryEditor
+                      date={targetDate}
+                      compact={layout === 'columns'}
+                      autoFocus={isExplicitOpen || autoOpenToday}
+                      initialPromptText={openDates.get(targetDate) ?? null}
+                      onSaved={() => {
+                        if (isExplicitOpen) closeEditorFor(targetDate);
+                      }}
+                      onCancel={() => {
+                        closeEditorFor(targetDate);
+                        setDismissedAutoDates((prev) => new Set(prev).add(targetDate));
+                      }}
+                    />
+                  </div>
+                ) : columnEntries.length === 0 ? (
+                  isFuture ? (
+                    <div className="blank-year-box future-box">
+                      <span className="blank-year-icon"><Hourglass size={20} strokeWidth={1.6} /></span>
+                      <p>
+                        A page for {monthDayLabel} in {year}.
+                        <br />
+                        Write a note to your future self.
+                      </p>
+                      <button type="button" className="btn btn-subtle btn-sm" onClick={() => openEditorFor(targetDate, false)}>
+                        <PenLine size={13} /> Write to future me
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="blank-year-box">
+                      <p style={{ marginTop: 0 }}>
+                        {isCurrentYear ? 'Nothing written yet for today.' : `A blank page in ${year} — you can still remember.`}
+                      </p>
+                      <button type="button" className={`btn ${isCurrentYear ? 'btn-primary' : 'btn-subtle'} btn-sm`} onClick={() => openEditorFor(targetDate, false)}>
+                        <PenLine size={13} /> {isCurrentYear ? 'Write for today' : `Write for ${year}`}
+                      </button>
+                    </div>
+                  )
+                ) : (
+                  <button type="button" className="btn btn-ghost btn-sm year-col-add-more" onClick={() => openEditorFor(targetDate, false)}>
+                    <Plus size={13} /> {isFuture ? 'Add another note' : 'Add another memory'}
+                  </button>
+                )}
+
+                {monthDay === '02-29' && year % 4 !== 0 && (
+                  <span className="leap-note">Non-leap year shown on Feb 28</span>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      <div style={{ marginTop: 22, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12, color: 'var(--text-muted)' }}>
+        <span>
+          Tip: click any past year’s “Write for {monthDayLabel}” to fill in memories from previous years — they’ll sit side by side with this year.
+        </span>
+        <span>
+          <AppLink to={`/memories`} style={{ color: 'var(--accent-text)' }}>
+            Browse all past years &amp; future notes →
+          </AppLink>
+        </span>
+      </div>
+      <div className="sr-only" aria-live="polite">
+        {parseDateKey(selectedDate) ? `Selected ${formatMonthDay(selectedDate)}` : ''}
+      </div>
+    </div>
+  );
+}
+
+function presetLabel(preset: string): string {
+  switch (preset) {
+    case 'past-ending-this': return 'past 5 years ending this year';
+    case 'past-complete': return 'five complete past years';
+    case 'next-starting-this': return 'five years starting this year';
+    case 'next-starting-next': return 'next five years';
+    case 'custom': return 'custom start year';
+    default: return '';
+  }
+}
+
+function todayYearInSpan(p: { status: string }): number {
+  return p.status === 'active' ? new Date().getFullYear() : -1;
+}

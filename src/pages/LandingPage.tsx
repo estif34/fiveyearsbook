@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -34,8 +34,8 @@ import {
   todayKey,
   yearOf,
 } from '../lib/date';
-import { appHref, appTarget, docsTarget, GITHUB_URL } from '../lib/urls';
-import type { JournalSettings } from '../lib/types';
+import { appTarget, docsTarget, GITHUB_URL } from '../lib/urls';
+import { SmartLink } from '../components/AppLink';
 
 const SAMPLE_SPREAD = [
   { offset: -4, text: 'Moved into the second-floor apartment. Boxes everywhere, but from the window I can finally see trees.' },
@@ -58,21 +58,6 @@ const PERSPECTIVE_LINES: Record<number, string> = {
   [4]: 'Four years from now, who will be sitting next to you? What will you have built, and what will have surprised you?',
   [5]: 'Five years from now is just as close as five years ago. Your future self is waiting to hear from you.',
 };
-
-function SmartLink({ target, children, className, onClick }: { target: { href: string; external: boolean }; children: React.ReactNode; className?: string; onClick?: () => void }) {
-  if (target.external) {
-    return (
-      <a href={target.href} className={className} onClick={onClick}>
-        {children}
-      </a>
-    );
-  }
-  return (
-    <Link to={target.href} className={className} onClick={onClick}>
-      {children}
-    </Link>
-  );
-}
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -108,7 +93,9 @@ export function LandingPage() {
   const handleKeepFirstLine = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firstLine.trim()) {
-      navigate(appHref());
+      const t = appTarget();
+      if (t.external) window.location.href = t.href;
+      else navigate(t.href);
       return;
     }
     if (!ready) {
@@ -121,7 +108,9 @@ export function LandingPage() {
       saveEntry({ date: today, content: firstLine.trim() });
       await saveNow();
       toast(existing.length ? 'Added to today’s page in your journal.' : 'Your first page is saved in Fiveyearsbook.', 'success');
-      navigate(appHref(`?date=${today}`));
+      const target = appTarget(`?date=${today}`);
+      if (target.external) window.location.href = target.href;
+      else navigate(target.href);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Could not save entry', 'error');
     } finally {

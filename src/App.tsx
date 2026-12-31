@@ -1,7 +1,56 @@
 import React from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { LandingPage } from './pages/LandingPage';
-import { isAppSubdomain } from './lib/urls';
+import { DocsPage } from './pages/DocsPage';
+import { AppLayout } from './pages/app/AppLayout';
+import { FiveYearLogPage } from './pages/app/FiveYearLogPage';
+import { CalendarPage } from './pages/app/CalendarPage';
+import { InsightsPage } from './pages/app/InsightsPage';
+import { MemoriesPage } from './pages/app/MemoriesPage';
+import { SearchPage } from './pages/app/SearchPage';
+import { SettingsPage } from './pages/app/SettingsPage';
+import { isAppSubdomain, MAIN_ORIGIN } from './lib/urls';
+
+function AppRoutes() {
+  return (
+    <Route path="/" element={<AppLayout />}>
+      <Route index element={<FiveYearLogPage />} />
+      <Route path="calendar" element={<CalendarPage />} />
+      <Route path="insights" element={<InsightsPage />} />
+      <Route path="memories" element={<MemoriesPage />} />
+      <Route path="search" element={<SearchPage />} />
+      <Route path="settings" element={<SettingsPage />} />
+      <Route path="app" element={<FiveYearLogPage />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>
+  );
+}
+
+function AppPageRoutes() {
+  return (
+    <Route path="/app" element={<AppLayout />}>
+      <Route index element={<FiveYearLogPage />} />
+      <Route path="calendar" element={<CalendarPage />} />
+      <Route path="insights" element={<InsightsPage />} />
+      <Route path="memories" element={<MemoriesPage />} />
+      <Route path="search" element={<SearchPage />} />
+      <Route path="settings" element={<SettingsPage />} />
+      <Route path="*" element={<Navigate to="/app" replace />} />
+    </Route>
+  );
+}
+
+function ExternalDocsRedirect({ suffix = '' }: { suffix?: string }) {
+  React.useEffect(() => {
+    window.location.replace(`${MAIN_ORIGIN}/docs${suffix}`);
+  }, [suffix]);
+  return (
+    <div className="app-boot">
+      <div className="spinner" />
+      <p>Opening documentation on fiveyearsbook.com…</p>
+    </div>
+  );
+}
 
 /**
  * Host-aware routing:
@@ -9,34 +58,31 @@ import { isAppSubdomain } from './lib/urls';
  * - fiveyearsbook.com, localhost, GitHub Pages: "/" is landing, "/app" is the app, "/docs" is documentation.
  */
 export default function App() {
-  const location = useLocation();
   const onSubdomain = isAppSubdomain();
 
   if (onSubdomain) {
     return (
       <Routes>
-        <Route path="/docs/*" element={<ExternalRedirect to="https://fiveyearsbook.com/docs" />} />
-        <Route path="/*" element={<LandingPage />} />
+        <Route path="/docs" element={<ExternalDocsRedirect />} />
+        <Route path="/docs/:slug" element={<DocsOnSubdomainRedirect />} />
+        <Route path="/home" element={<LandingPage />} />
+        {AppRoutes()}
       </Routes>
     );
   }
 
-  // Keep location referenced so future scroll restoration stays tidy.
-  void location;
-
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
-      <Route path="/app" element={<div style={{ padding: 40 }}>App coming next</div>} />
-      <Route path="/app/*" element={<div style={{ padding: 40 }}>App coming next</div>} />
+      <Route path="/docs" element={<DocsPage />} />
+      <Route path="/docs/:slug" element={<DocsPage />} />
+      {AppPageRoutes()}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
 
-function ExternalRedirect({ to }: { to: string }) {
-  React.useEffect(() => {
-    window.location.replace(to);
-  }, [to]);
-  return <div style={{ padding: 40 }}>Opening documentation…</div>;
+function DocsOnSubdomainRedirect() {
+  const suffix = window.location.pathname.replace(/^\/docs/, '');
+  return <ExternalDocsRedirect suffix={suffix} />;
 }

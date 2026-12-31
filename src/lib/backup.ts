@@ -78,6 +78,22 @@ function looksLikeSqlite(bytes: Uint8Array): boolean {
   return new TextDecoder('ascii').decode(bytes.slice(0, 15)) === 'SQLite format 3';
 }
 
+/** Peek whether a .zip backup is password-encrypted without decrypting or opening SQLite. */
+export function peekBackupEncryption(fileBytes: Uint8Array): { isArchive: boolean; encrypted: boolean } {
+  if (looksLikeSqlite(fileBytes)) return { isArchive: false, encrypted: false };
+  try {
+    const entries = unzipSync(fileBytes);
+    if (entries['manifest.json']) {
+      const manifest = JSON.parse(strFromU8(entries['manifest.json'])) as BackupManifest;
+      return { isArchive: true, encrypted: Boolean(manifest.encrypted) };
+    }
+    const hasEnc = Object.keys(entries).some((k) => k.endsWith('.sqlite.enc'));
+    return { isArchive: true, encrypted: hasEnc };
+  } catch {
+    return { isArchive: false, encrypted: false };
+  }
+}
+
 interface OpenedArchive {
   database: JournalDatabase;
   manifest: BackupManifest | null;

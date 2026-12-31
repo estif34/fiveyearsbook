@@ -33,26 +33,33 @@ export interface NavTarget {
   external: boolean;
 }
 
+/** Join an app base path ('' for root, or '/app') with a subPath or '?query' cleanly. */
+function joinAppBase(base: string, subPath: string): string {
+  const root = base || '/';
+  if (!subPath || subPath === '/') return root;
+  if (subPath.startsWith('?') || subPath.startsWith('#')) return `${root}${subPath}`;
+  const clean = subPath.startsWith('/') ? subPath : `/${subPath}`;
+  return `${base}${clean}`;
+}
+
 /** Link to the main Five-Year Log application. */
 export function appTarget(subPath = ''): NavTarget {
-  const cleanSub = subPath === '/' || subPath === '' ? '' : subPath.startsWith('/') ? subPath : `/${subPath}`;
   const h = hostname();
 
   // Production: route between fiveyearsbook.com and app.fiveyearsbook.com.
   if (isProductionMainHost()) {
-    return { href: `${APP_ORIGIN}${cleanSub || '/'}`, external: true };
+    return { href: `${APP_ORIGIN}${joinAppBase('', subPath)}`, external: true };
   }
   // On any app.* subdomain, the app lives at the root of that origin.
   if (isAppSubdomain()) {
     if (h === 'app.localhost') {
-      // Local subdomain testing: app lives at root of app.localhost:5173.
-      return { href: `${cleanSub || '/'}` , external: false };
+      return { href: joinAppBase('', subPath), external: false };
     }
-    return { href: cleanSub || '/', external: false };
+    return { href: joinAppBase('', subPath), external: false };
   }
   // Local development and GitHub Pages: app lives under /app on the same origin.
-  const base = getBasePath();
-  return { href: `${base}/app${cleanSub}`, external: false };
+  // Router basename already includes Vite base (e.g. /fiveyearsbook), so never prefix basePath for <Link>.
+  return { href: joinAppBase('/app', subPath), external: false };
 }
 
 export function appHref(subPath = ''): string {
@@ -67,7 +74,7 @@ export function homeTarget(): NavTarget {
   if (hostname() === 'app.localhost') {
     return { href: 'http://localhost:5173/', external: true };
   }
-  return { href: `${getBasePath()}/`, external: false };
+  return { href: '/', external: false };
 }
 
 /** Link to the DOCS site. */
@@ -76,7 +83,7 @@ export function docsTarget(docPath = ''): NavTarget {
   if (isProductionAppHost() || hostname() === 'app.localhost') {
     return { href: `${MAIN_ORIGIN}/docs${clean}`, external: true };
   }
-  return { href: `${getBasePath()}/docs${clean}`, external: false };
+  return { href: `/docs${clean}`, external: false };
 }
 
 export function docsHref(docPath = ''): string {
