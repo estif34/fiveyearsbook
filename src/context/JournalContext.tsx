@@ -90,6 +90,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   const dbRef = useRef<JournalDatabase | null>(null);
   const channelRef = useRef<BroadcastChannel | null>(null);
   const saveTimerRef = useRef<number | null>(null);
+  const persistChainRef = useRef<Promise<void>>(Promise.resolve());
   const [ready, setReady] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
@@ -116,21 +117,28 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     setSettings(db.getSettings());
   }, []);
 
-  const persistNow = useCallback(async (broadcast = true) => {
-    const db = dbRef.current;
-    if (!db) return;
+  // Serialized persistence queue: writes never run concurrently or out of order.
+  // Each queued step reads the LATEST SQLite bytes when its turn runs.
+  const persistNow = useCallback((broadcast = true): Promise<void> => {
     if (saveTimerRef.current != null) {
       window.clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    setSaveState('saving');
-    const bytes = db.exportBytes();
-    await saveDatabaseBytes(bytes);
-    setLastSavedAt(new Date().toISOString());
-    setSaveState('saved');
-    if (broadcast && channelRef.current) {
-      channelRef.current.postMessage({ type: 'saved', senderId: TAB_ID, at: Date.now() });
-    }
+    const run = async () => {
+      const db = dbRef.current;
+      if (!db) return;
+      setSaveState('saving');
+      const bytes = db.exportBytes();
+      await saveDatabaseBytes(bytes);
+      setLastSavedAt(new Date().toISOString());
+      setSaveState('saved');
+      if (broadcast && channelRef.current) {
+        channelRef.current.postMessage({ type: 'saved', senderId: TAB_ID, at: Date.now() });
+      }
+    };
+    const next = persistChainRef.current.then(run, run);
+    persistChainRef.current = next.catch(() => {});
+    return next;
   }, []);
 
   const schedulePersist = useCallback(() => {
@@ -259,10 +267,10 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       if (!db) return;
       const next = db.saveSettings(patch);
       setSettings(next);
-      // Settings changes are discrete clicks — persist straight to IndexedDB without debounce delay.
-      void persistNow(true).catch((err) => console.error('Settings persist failed', err));
+      // Coalesce rapid typing (e.g. journal title input) into one serialized IndexedDB write.
+      schedulePersist();
     },
-    [persistNow],
+    [schedulePersist],
   );
 
   const createLocalSnapshot = useCallback(async (reason: string) => {

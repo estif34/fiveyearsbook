@@ -13,20 +13,23 @@ interface EntryCardProps {
   showDate?: boolean;
   compact?: boolean;
   highlightQuery?: string;
+  /** Precomputed matched words from fuzzy search (highlights the real words in the entry). */
+  highlightTerms?: string[];
 }
 
 import { escapeRegExp } from '../lib/hooks';
 
-function highlightText(text: string, query?: string): React.ReactNode {
-  if (!query || !query.trim()) return text;
-  const tokens = query.trim().split(/\s+/).filter(Boolean).map(escapeRegExp).sort((a, b) => b.length - a.length);
+function highlightText(text: string, query?: string, explicitTerms?: string[]): React.ReactNode {
+  const source = explicitTerms && explicitTerms.length ? explicitTerms.join(' ') : query;
+  if (!source || !source.trim()) return text;
+  const tokens = source.trim().split(/\s+/).filter(Boolean).map(escapeRegExp).sort((a, b) => b.length - a.length);
   if (!tokens.length) return text;
   const re = new RegExp(`(${tokens.join('|')})`, 'gi');
   const parts = text.split(re);
   return parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
 }
 
-export function EntryCard({ entry, showDate = false, compact = false, highlightQuery }: EntryCardProps) {
+export function EntryCard({ entry, showDate = false, compact = false, highlightQuery, highlightTerms }: EntryCardProps) {
   const { deleteEntry } = useJournal();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -59,7 +62,7 @@ export function EntryCard({ entry, showDate = false, compact = false, highlightQ
           )}
         </div>
       )}
-      <div className="entry-body">{highlightText(entry.content, highlightQuery)}</div>
+      <div className="entry-body">{highlightText(entry.content, highlightQuery, highlightTerms)}</div>
       {(mood || entry.tags.length > 0 || showDate) && (
         <div className="entry-meta-row">
           <div className="entry-meta-tags">

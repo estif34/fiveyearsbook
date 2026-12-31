@@ -69,7 +69,7 @@ export function CalendarPage() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Calendar &amp; Heatmap</h1>
-          <p className="page-subtitle">See your reflection rhythm at a glance. Click any day to open it on the Five-Year Log.</p>
+          <p className="page-subtitle">Click any day to open it.</p>
         </div>
       </div>
 

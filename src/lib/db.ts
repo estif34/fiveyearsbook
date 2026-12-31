@@ -74,7 +74,9 @@ export function sanitizeSettings(raw: Partial<JournalSettings> | null | undefine
   merged.weekConvention = merged.weekConvention === 'simple' ? 'simple' : 'iso';
   merged.weekStart = merged.weekStart === 'sunday' ? 'sunday' : 'monday';
   merged.heatmapMetric = merged.heatmapMetric === 'words' ? 'words' : 'activity';
-  merged.journalTitle = typeof merged.journalTitle === 'string' && merged.journalTitle.trim() ? merged.journalTitle.trim().slice(0, 80) : DEFAULT_JOURNAL_SETTINGS.journalTitle;
+  // Preserve raw text (including spaces and an empty field while editing) so controlled inputs
+  // never fight the user's typing. Normalization happens on blur in Settings and display time in UI.
+  merged.journalTitle = typeof merged.journalTitle === 'string' ? merged.journalTitle.slice(0, 80) : DEFAULT_JOURNAL_SETTINGS.journalTitle;
   return merged;
 }
 

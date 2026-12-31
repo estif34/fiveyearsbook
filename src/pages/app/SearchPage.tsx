@@ -5,19 +5,17 @@ import { useJournal } from '../../context/JournalContext';
 import { EntryCard } from '../../components/EntryCard';
 import { yearOf } from '../../lib/date';
 import { computeTagFrequency } from '../../lib/stats';
+import { fuzzySearchEntries } from '../../lib/search';
 
 export function SearchPage() {
   const { entries } = useJournal();
   const [searchParams, setSearchParams] = useSearchParams();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const initialTag = searchParams.get('tag') || '';
-  const initialQuery = searchParams.get('q') || '';
-
-  const [query, setQuery] = useState(initialQuery);
-  const [selectedTag, setSelectedTag] = useState<string | null>(initialTag || null);
+  const [query, setQuery] = useState(searchParams.get('q') || '');
+  const [selectedTag, setSelectedTag] = useState<string | null>(searchParams.get('tag') || null);
   const [yearFilter, setYearFilter] = useState<string>('all');
-  const [sort, setSort] = useState<'newest' | 'oldest'>('newest');
+  const [sort, setSort] = useState<'relevance' | 'newest' | 'oldest'>('relevance');
 
   useEffect(() => {
     const tag = searchParams.get('tag');
@@ -31,7 +29,6 @@ export function SearchPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams]);
 
-  // Debounced sync of query to URL (nice shareable links, without spamming history).
   useEffect(() => {
     const t = setTimeout(() => {
       setSearchParams((prev) => {
@@ -51,32 +48,22 @@ export function SearchPage() {
     return Array.from(s).sort((a, b) => b - a);
   }, [entries]);
 
-  const topTags = useMemo(() => computeTagFrequency(entries, 10), [entries]);
+  const topTags = useMemo(() => computeTagFrequency(entries, 8), [entries]);
 
   const results = useMemo(() => {
-    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = entries.filter((e) => {
-      if (!e.content.trim()) return false;
-      if (selectedTag && !e.tags.includes(selectedTag)) return false;
-      if (yearFilter !== 'all' && e.date.slice(0, 4) !== yearFilter) return false;
-      if (tokens.length) {
-        const haystack = `${e.content}\n${e.promptText || ''}\n${e.tags.join(' ')}`.toLowerCase();
-        if (!tokens.every((t) => haystack.includes(t))) return false;
-      }
+    const matched = fuzzySearchEntries(entries, query);
+    const filtered = matched.filter(({ entry }) => {
+      if (selectedTag && !entry.tags.includes(selectedTag)) return false;
+      if (yearFilter !== 'all' && entry.date.slice(0, 4) !== yearFilter) return false;
       return true;
     });
-    return list.sort((a, b) => {
-      const cmp = a.date < b.date ? -1 : a.date > b.date ? 1 : 0;
-      return sort === 'newest' ? -cmp : cmp;
-    });
+    if (sort === 'newest' || (sort === 'relevance' && !query.trim())) {
+      filtered.sort((a, b) => (a.entry.date < b.entry.date ? 1 : -1));
+    } else if (sort === 'oldest') {
+      filtered.sort((a, b) => (a.entry.date < b.entry.date ? -1 : 1));
+    }
+    return filtered;
   }, [entries, query, selectedTag, yearFilter, sort]);
-
-  const clearFilters = () => {
-    setQuery('');
-    setSelectedTag(null);
-    setYearFilter('all');
-    setSearchParams({}, { replace: true });
-  };
 
   const hasFilters = query.trim().length > 0 || selectedTag !== null || yearFilter !== 'all';
 
@@ -84,8 +71,8 @@ export function SearchPage() {
     <div>
       <div className="page-head">
         <div>
-          <h1 className="page-title">Search your five years</h1>
-          <p className="page-subtitle">Find a phrase, a person, a feeling, or a tag across every year you’ve written. Nothing leaves your device.</p>
+          <h1 className="page-title">Search</h1>
+          <p className="page-subtitle">Typos are okay — fuzzy search finds close matches automatically.</p>
         </div>
       </div>
 
@@ -97,7 +84,7 @@ export function SearchPage() {
           className="input search-bar-input"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Try “river”, “mom and I”, or multiple words together…"
+          placeholder="Search entries, prompts, or tags…"
           aria-label="Search journal entries"
         />
         {query ? (
@@ -109,7 +96,7 @@ export function SearchPage() {
         )}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 22 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <select className="select" style={{ width: 'auto', padding: '6px 12px', fontSize: 13 }} value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} aria-label="Filter by year">
             <option value="all">All years ({years.length})</option>
@@ -117,7 +104,8 @@ export function SearchPage() {
               <option key={y} value={String(y)}>{y}</option>
             ))}
           </select>
-          <select className="select" style={{ width: 'auto', padding: '6px 12px', fontSize: 13 }} value={sort} onChange={(e) => setSort(e.target.value as 'newest' | 'oldest')} aria-label="Sort results">
+          <select className="select" style={{ width: 'auto', padding: '6px 12px', fontSize: 13 }} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort results">
+            <option value="relevance">Best match</option>
             <option value="newest">Newest first</option>
             <option value="oldest">Oldest first</option>
           </select>
@@ -127,16 +115,15 @@ export function SearchPage() {
             </button>
           )}
           {hasFilters && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>Reset filters</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setQuery(''); setSelectedTag(null); setYearFilter('all'); setSearchParams({}, { replace: true }); }}>Reset</button>
           )}
           <span style={{ marginLeft: 'auto', fontSize: 13, color: 'var(--text-muted)' }}>
-            {results.length} {results.length === 1 ? 'entry' : 'entries'}
+            {results.length} {results.length === 1 ? 'result' : 'results'}
           </span>
         </div>
 
         {topTags.length > 0 && (
           <div className="chip-filter-row">
-            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Tags:</span>
             {topTags.map(([tag]) => (
               <button
                 key={tag}
@@ -154,31 +141,23 @@ export function SearchPage() {
 
       {results.length === 0 ? (
         <div className="card empty-state">
-          <h3>{entries.length === 0 ? 'Your journal is still empty' : 'Nothing matched'}</h3>
-          <p>{entries.length === 0 ? 'Write your first entry on the Five-Year Log, and it will be instantly searchable here.' : 'Try fewer words, another year, or clear your filters.'}</p>
+          <h3>{entries.length === 0 ? 'No entries yet' : 'No matches found'}</h3>
+          <p>{entries.length === 0 ? 'Write your first entry to search it here.' : 'Try fewer or different words, or reset filters.'}</p>
         </div>
       ) : (
         <div>
-          {results.slice(0, 150).map((entry) => (
-            <SearchResultItem key={entry.id} entry={entry} query={query} />
+          {results.slice(0, 150).map(({ entry, matchedTerms }) => (
+            <div key={entry.id} style={{ marginBottom: 12 }}>
+              <EntryCard entry={entry} showDate highlightQuery={query} highlightTerms={matchedTerms} />
+            </div>
           ))}
           {results.length > 150 && (
-            <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--text-muted)', padding: 16 }}>
-              Showing the first 150 of {results.length} matches — narrow your search to see more specific results.
+            <p style={{ textAlign: 'center', fontSize: 13, color: 'var(--text-muted)', padding: 12 }}>
+              Showing 150 of {results.length} matches.
             </p>
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-import type { JournalEntry } from '../../lib/types';
-
-function SearchResultItem({ entry, query }: { entry: JournalEntry; query: string }) {
-  return (
-    <div className="search-result-card" style={{ padding: 0, background: 'transparent', border: 'none' }}>
-      <EntryCard entry={entry} showDate highlightQuery={query} />
     </div>
   );
 }

@@ -43,6 +43,7 @@
 /* Warm Paper — light mode (intentionally not pure white) */
 :root,
 :root[data-theme='light'] {
+  --logo-tile-bg: #17746d;
   color-scheme: light;
   --bg: #f6f2ea;
   --bg-elevated: #fcfaf5;
@@ -86,6 +87,7 @@
 
 /* Warm Ink — dark mode (rich warm charcoal, not pure black) */
 :root[data-theme='dark'] {
+  --logo-tile-bg: #17746d;
   color-scheme: dark;
   --bg: #181614;
   --bg-elevated: #211e1b;
@@ -129,6 +131,7 @@
 
 /* Accent palettes: six non-orange themes users can choose from (teal is the default). */
 :root[data-accent='teal'] {
+  --logo-tile-bg: #17746d;
   --band-accent: #76d2c8;
   --accent: #17746d;
   --accent-hover: #115d57;
@@ -151,6 +154,7 @@
 }
 
 :root[data-accent='burgundy'] {
+  --logo-tile-bg: #8c2d44;
   --band-accent: #e891a6;
   --accent: #8c2d44;
   --accent-hover: #722135;
@@ -173,6 +177,7 @@
 }
 
 :root[data-accent='ink'] {
+  --logo-tile-bg: #3b424b;
   --band-accent: #c3cdd9;
   --accent: #3b424b;
   --accent-hover: #282e35;
@@ -195,6 +200,7 @@
 }
 
 :root[data-accent='forest'] {
+  --logo-tile-bg: #2f6b4f;
   --band-accent: #8fceaa;
   --accent: #2f6b4f;
   --accent-hover: #255740;
@@ -238,6 +244,7 @@
 }
 
 :root[data-accent='indigo'] {
+  --logo-tile-bg: #4454b8;
   --band-accent: #aab3f8;
   --accent: #4454b8;
   --accent-hover: #344399;
@@ -260,6 +267,7 @@
 }
 
 :root[data-accent='plum'] {
+  --logo-tile-bg: #7a4488;
   --band-accent: #d7a2e6;
   --accent: #7a4488;
   --accent-hover: #63346e;

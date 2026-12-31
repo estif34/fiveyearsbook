@@ -80,6 +80,15 @@ export function SettingsPage() {
   const [eraseConfirmText, setEraseConfirmText] = useState('');
   const [customYearInput, setCustomYearInput] = useState(String(settings.customStartYear));
   const [customPromptsText, setCustomPromptsText] = useState(settings.customPrompts.join('\n'));
+  const [titleDraft, setTitleDraft] = useState(settings.journalTitle);
+  const titleInputRef = useRef<HTMLInputElement>(null);
+
+  // Sync external journal title changes (e.g. after import) only when user is not typing in it.
+  React.useEffect(() => {
+    if (document.activeElement !== titleInputRef.current) {
+      setTitleDraft(settings.journalTitle);
+    }
+  }, [settings.journalTitle]);
   const [lastBackupMs, setLastBackupMs] = useState<number | null>(() => getLastBackupAtMs());
   const [installAvailable, setInstallAvailable] = useState(() => canPromptInstall());
   const [installed, setInstalled] = useState(() => isRunningStandalone());
@@ -99,11 +108,11 @@ export function SettingsPage() {
 
   const thisYear = new Date().getFullYear();
   const presetList: { preset: SpanPreset; title: string; desc: string }[] = [
-    { preset: 'past-ending-this', title: 'This year + past 4 years', desc: 'Today sits in the last column — the classic paper five-year diary feel.' },
-    { preset: 'past-complete', title: 'Five complete past years', desc: 'All five columns are finished years before this one.' },
-    { preset: 'next-starting-this', title: 'Five years starting this year', desc: 'Today is Year 1 of 5; the four future columns invite notes ahead.' },
+    { preset: 'past-ending-this', title: 'This year + past 4 years', desc: 'Today is the last column.' },
+    { preset: 'past-complete', title: 'Five complete past years', desc: 'Five finished years before this one.' },
+    { preset: 'next-starting-this', title: 'Five years starting this year', desc: 'Today is Year 1 of 5.' },
     { preset: 'next-starting-next', title: 'The next five years', desc: 'Five years ahead, starting next year.' },
-    { preset: 'custom', title: 'Custom start year', desc: 'Pick any starting year (for example, the year your physical diary began).' },
+    { preset: 'custom', title: 'Custom start year', desc: 'Pick any starting year.' },
   ];
 
   const handleExportZip = async () => {
@@ -208,7 +217,7 @@ export function SettingsPage() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Settings &amp; backups</h1>
-          <p className="page-subtitle">Tune where your five years begin, how the journal looks, and how your data is backed up and restored.</p>
+          <p className="page-subtitle">Start year, appearance, backups, and data.</p>
         </div>
       </div>
 
@@ -218,7 +227,7 @@ export function SettingsPage() {
           <div className="settings-card-head">
             <h2 id="span-heading">Five-Year Log start year</h2>
             <p>
-              The Five-Year Log is your main page. Choose which five years it displays by default — past five years, next five years, or a custom start year. You can still shift windows temporarily with the −5 / +5 buttons on the Log.
+              Which five years the Five-Year Log shows by default. Shift temporarily on the Log with −5 / +5.
             </p>
           </div>
           <div className="preset-options">
@@ -269,7 +278,7 @@ export function SettingsPage() {
         <section className="settings-card" aria-labelledby="writing-heading">
           <div className="settings-card-head">
             <h2 id="writing-heading">Writing, prompts &amp; weeks</h2>
-            <p>Journal preferences are stored inside your SQLite database, so they travel with your backups.</p>
+            <p>Saved in SQLite — they travel with your backups.</p>
           </div>
 
           <div className="setting-row">
@@ -278,14 +287,30 @@ export function SettingsPage() {
               <div className="setting-row-desc">Shown in the sidebar of your app.</div>
             </div>
             <div className="setting-row-control">
-              <input className="input" value={settings.journalTitle} maxLength={80} onChange={(e) => updateSettings({ journalTitle: e.target.value })} aria-label="Journal name" />
+              <input
+                ref={titleInputRef}
+                className="input"
+                value={titleDraft}
+                maxLength={80}
+                onChange={(e) => {
+                  setTitleDraft(e.target.value);
+                  updateSettings({ journalTitle: e.target.value });
+                }}
+                onBlur={() => {
+                  const clean = titleDraft.trim() || 'My Five-Year Journal';
+                  setTitleDraft(clean);
+                  updateSettings({ journalTitle: clean });
+                }}
+                placeholder="My Five-Year Journal"
+                aria-label="Journal name"
+              />
             </div>
           </div>
 
           <div className="setting-row">
             <div>
               <div className="setting-row-label">Editor feel</div>
-              <div className="setting-row-desc">Spacious pages encourage longer reflections; compact keeps the “one line a day” spirit front and center.</div>
+              <div className="setting-row-desc">Spacious pages or one-line focus.</div>
             </div>
             <div className="setting-row-control">
               <div className="segmented" style={{ width: '100%' }}>
@@ -299,7 +324,7 @@ export function SettingsPage() {
             <div>
               <div className="setting-row-label">Daily question</div>
               <div className="setting-row-desc">
-                Classic mode gives a curated question for every calendar day (366 total) — the <em>same</em> question returns next year on the same date. Custom mode rotates your own questions yearly.
+                Classic: 366 questions, the same one on each date every year. Custom: rotate your own.
               </div>
             </div>
             <div className="setting-row-control wide" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
@@ -329,7 +354,7 @@ export function SettingsPage() {
             <div>
               <div className="setting-row-label">Week numbering (W1–W53)</div>
               <div className="setting-row-desc">
-                ISO-8601 weeks start Monday and include a real W53 in 53-week years like 2026. Simple calendar weeks always count Jan 1 as W1.
+                ISO weeks start Monday (real W53 years); simple weeks start Jan 1.
               </div>
             </div>
             <div className="setting-row-control">
@@ -343,7 +368,7 @@ export function SettingsPage() {
           <div className="setting-row">
             <div>
               <div className="setting-row-label">Week starts on</div>
-              <div className="setting-row-desc">Used for calendar grids, heatmaps, and simple week numbering.</div>
+              <div className="setting-row-desc">For calendars and heatmaps.</div>
             </div>
             <div className="setting-row-control">
               <select className="select" value={settings.weekStart} onChange={(e) => updateSettings({ weekStart: e.target.value as 'monday' | 'sunday' })} aria-label="Week start day">
@@ -358,13 +383,13 @@ export function SettingsPage() {
         <section className="settings-card" aria-labelledby="appearance-heading">
           <div className="settings-card-head">
             <h2 id="appearance-heading">Appearance &amp; display</h2>
-            <p>Stored per device so your phone and laptop can have different looks. Warm Paper and Warm Ink — never stark white or pure black.</p>
+            <p>Saved per device. Warm paper light and warm charcoal dark.</p>
           </div>
 
           <div className="setting-row">
             <div>
               <div className="setting-row-label">Theme</div>
-              <div className="setting-row-desc">Follow your system automatically, or lock to warm light / dark.</div>
+              <div className="setting-row-desc">Follow system, or lock light / dark.</div>
             </div>
             <div className="setting-row-control">
               <div className="segmented" style={{ width: '100%' }}>
@@ -380,7 +405,7 @@ export function SettingsPage() {
           <div className="setting-row" style={{ alignItems: 'flex-start' }}>
             <div>
               <div className="setting-row-label">Color theme</div>
-              <div className="setting-row-desc">Six accent themes — click any card to preview it live. Applies to buttons, badges, and your heatmap on this device.</div>
+              <div className="setting-row-desc">Click to apply to buttons, badges, and heatmap.</div>
             </div>
             <div className="setting-row-control wide" style={{ maxWidth: 520 }}>
               <div className="theme-picker-cards" role="group" aria-label="Color theme">
@@ -415,7 +440,7 @@ export function SettingsPage() {
           <div className="setting-row">
             <div>
               <div className="setting-row-label">Entry text size</div>
-              <div className="setting-row-desc">Adjust the serif reading and writing size for your memories.</div>
+              <div className="setting-row-desc">Serif size for entry text.</div>
             </div>
             <div className="setting-row-control">
               <div className="segmented" style={{ width: '100%' }}>
@@ -496,9 +521,7 @@ export function SettingsPage() {
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><Database size={16} /> SQLite .zip</span>
                 <span className="pill pill-accent" style={{ fontSize: 10.5 }}>Recommended</span>
               </h3>
-              <p>
-                Complete database + settings in standard SQLite 3 format, zipped with a manifest. Optionally encrypt with a password so the database inside is AES-256-GCM ciphertext.
-              </p>
+              <p>Full database + settings. Password adds AES-256 encryption.</p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ position: 'relative' }}>
                   <input
@@ -540,7 +563,7 @@ export function SettingsPage() {
 
             <div className="export-card">
               <h3><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><FileJson size={16} /> JSON archive</span></h3>
-              <p>Clean, structured JSON of every entry and journal setting. Ideal for scripts, custom tools, or bringing entries into another app. Unencrypted — keep it private.</p>
+              <p>Entries and settings in JSON (unencrypted).</p>
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -555,7 +578,7 @@ export function SettingsPage() {
 
             <div className="export-card">
               <h3><span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}><FileText size={16} /> Markdown .zip</span></h3>
-              <p>Human-readable <code>.md</code> files organized by year, with prompts, moods, and #tags. Perfect for Obsidian, Notion, or simply reading in any text editor decades from now.</p>
+              <p>One <code>.md</code> file per year — great for Obsidian or plain reading.</p>
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -572,8 +595,8 @@ export function SettingsPage() {
           <div className="callout callout-info" style={{ marginBottom: 22 }}>
             <ShieldCheck size={16} />
             <div>
-              <strong>Restore tested &amp; reversible:</strong> Every import first saves an automatic local snapshot of your current journal, then validates the file’s SQLite integrity and checksum in isolation before touching your data.{' '}
-              <DocsLink to="/05-backups-and-data" style={{ color: 'var(--accent-text)', fontWeight: 500 }}>Read format &amp; merge rules →</DocsLink>
+              Imports take a safety snapshot and check integrity first.{' '}
+              <DocsLink to="/05-backups-and-data" style={{ color: 'var(--accent-text)', fontWeight: 500 }}>Format &amp; merge rules →</DocsLink>
             </div>
           </div>
 
@@ -606,7 +629,7 @@ export function SettingsPage() {
           >
             <Upload size={24} style={{ color: 'var(--accent-text)' }} />
             <p>Drop a .zip, .sqlite, or .json backup here — or click to browse</p>
-            <span>Supports unencrypted and password-encrypted SQLite .zip archives, bare SQLite files, and JSON backups.</span>
+            <span>.zip (plain or encrypted), .sqlite, or .json</span>
           </div>
         </section>
 
@@ -617,7 +640,7 @@ export function SettingsPage() {
               <div>
                 <h2 id="snapshots-heading">Local snapshots</h2>
                 <p>
-                  Up to 20 rolling snapshots kept inside this browser’s IndexedDB (currently {snapshots.length} · {(totalSnapshotsSize / 1024 / 1024).toFixed(2)} MB). Fiveyearsbook saves one automatically before every import, restore, sample load, or erase.
+                  Up to 20 local snapshots ({snapshots.length} · {(totalSnapshotsSize / 1024 / 1024).toFixed(1)} MB). Saved automatically before imports and erases.
                 </p>
               </div>
               <button
@@ -738,7 +761,7 @@ export function SettingsPage() {
           <div className="setting-row" style={{ borderTop: '1px solid var(--danger-soft)', marginTop: 8, paddingTop: 18 }}>
             <div>
               <div className="setting-row-label" style={{ color: 'var(--danger)' }}>Erase all journal entries</div>
-              <div className="setting-row-desc">Removes all entries from this device. A safety snapshot is taken first, and downloading a .zip backup above is strongly recommended.</div>
+              <div className="setting-row-desc">Deletes entries on this device. Safety snapshot saved first — download a .zip backup too.</div>
             </div>
             <div className="setting-row-control">
               <button type="button" className="btn btn-danger" onClick={() => { setEraseConfirmText(''); setEraseModalOpen(true); }}>
@@ -838,14 +861,14 @@ export function SettingsPage() {
                 <input type="radio" name="import-mode" checked={importMode === 'merge'} onChange={() => setImportMode('merge')} />
                 <div>
                   <strong>Merge into current journal (recommended)</strong>
-                  <span>Keeps everything you already have. Matching entry IDs keep the newer edit; identical date+text duplicates are skipped.</span>
+                  <span>Keeps current entries; newer edits win; exact duplicates skipped.</span>
                 </div>
               </label>
               <label className={`radio-card ${importMode === 'replace' ? 'selected' : ''}`}>
                 <input type="radio" name="import-mode" checked={importMode === 'replace'} onChange={() => setImportMode('replace')} />
                 <div>
                   <strong style={{ color: 'var(--danger)' }}>Replace my entire current journal</strong>
-                  <span>Overwrites all current entries and journal settings with this file’s contents. A safety snapshot of your current journal is saved first so you can undo.</span>
+                  <span>Overwrites current entries with this file. A safety snapshot is saved first.</span>
                 </div>
               </label>
             </div>

@@ -12,13 +12,13 @@ fs.mkdirSync(path.join(publicDir, 'icons'), { recursive: true });
 
 function penInner(tileColor) {
   return `<g transform="rotate(38 32 32)">
-    <path d="M38.5 10.5 H40.8 C41.8 10.5 42.3 11.1 42.3 12.1 V26" stroke="#fbfaf6" stroke-width="2.8" stroke-linecap="round" fill="none"/>
-    <rect x="25" y="8" width="14" height="24" rx="4.5" fill="#fbfaf6"/>
-    <rect x="25" y="31" width="14" height="5" fill="#fbfaf6"/>
-    <line x1="25.6" y1="33.5" x2="38.4" y2="33.5" stroke="${tileColor}" stroke-width="1.3"/>
-    <path d="M26.2 36 L37.8 36 C38.2 41 35.5 46.8 32 50.5 C28.5 46.8 25.8 41 26.2 36 Z" fill="#fbfaf6"/>
-    <circle cx="32" cy="40.5" r="1.7" fill="${tileColor}"/>
-    <line x1="32" y1="42.4" x2="32" y2="49.3" stroke="${tileColor}" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M37.4 9.5 H39.4 C40.3 9.5 40.8 10.1 40.8 11 V25" stroke="#fbfaf6" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+    <rect x="26.5" y="7" width="11" height="25" rx="4" fill="#fbfaf6"/>
+    <rect x="26.5" y="31" width="11" height="5" fill="#fbfaf6"/>
+    <line x1="27" y1="33.5" x2="37" y2="33.5" stroke="${tileColor}" stroke-width="1.2"/>
+    <path d="M26.8 36 L37.2 36 C37.5 40.8 35 46.8 32 50.5 C29 46.8 26.5 40.8 26.8 36 Z" fill="#fbfaf6"/>
+    <circle cx="32" cy="40.5" r="1.6" fill="${tileColor}"/>
+    <line x1="32" y1="42.3" x2="32" y2="49.3" stroke="${tileColor}" stroke-width="1.7" stroke-linecap="round"/>
   </g>`;
 }
 

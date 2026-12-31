@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { isAppSubdomain } from '../lib/urls';
@@ -6,151 +6,192 @@ import { isAppSubdomain } from '../lib/urls';
 interface TourStep {
   title: string;
   body: string;
-  route: string; // relative to app root ('' = Five-Year Log)
-  selector?: string;
+  route: string;
+  selectors: string[];
 }
 
 const TOUR_STEPS: TourStep[] = [
   {
     title: 'The Five-Year Log',
     route: '',
-    selector: '.log-toolbar',
-    body: 'The app opens here every day. You see one date across five years, stacked one year per card. Use the arrows or the date button to move to another day.',
+    selectors: ['[data-nav="log"]', '.log-toolbar'],
+    body: 'One date across five years. Write in any year’s card — past or future. Stack is default; Columns is up top.',
   },
   {
-    title: 'A question for today, if you want one',
+    title: 'Prompts & writing',
     route: '',
-    selector: '.prompt-banner, .year-column.is-current-year',
-    body: 'Each date has a question that returns every year on that same date. Click “Answer question” to attach it, or just write freely in any year’s card. One line is enough.',
+    selectors: ['.prompt-banner', '.year-column.is-current-year'],
+    body: 'Each date has an optional question that returns every year. One line is plenty — or ignore it and write freely.',
   },
   {
     title: 'Your five-year window',
     route: '',
-    selector: '.span-bar',
-    body: 'These are the five years on screen right now. Shift by five years at a time here, or change the starting year permanently in Settings.',
+    selectors: ['.span-bar'],
+    body: 'Shift which five years you’re viewing here, or set a start year permanently in Settings.',
   },
   {
-    title: 'Calendar and heatmap',
+    title: 'Calendar & heatmap',
     route: '/calendar',
-    selector: '.heatmap-wrap',
-    body: 'See which days you wrote on over six months, twelve months, or a full year. Click any day in the heatmap or month grid to open it on the Five-Year Log.',
+    selectors: ['[data-nav="calendar"]', '.heatmap-wrap'],
+    body: 'See days you wrote on over 6 or 12 months, or a full year. Click any day to open it.',
   },
   {
-    title: 'Streaks and year progress',
+    title: 'Streaks & year progress',
     route: '/insights',
-    selector: '.kpi-grid',
-    body: 'See your current and longest streak, how far through the year you are in percent, and the week number (W1 to W53). Further down are your five-year span bar and heatmap.',
+    selectors: ['[data-nav="insights"]', '.kpi-grid'],
+    body: 'Current and longest streaks, week number (W1–W53), and percentage of the year gone.',
   },
   {
-    title: 'Past years and future notes',
+    title: 'Past days & future notes',
     route: '/memories',
-    selector: '.filter-chip',
-    body: '“On this day” shows what you wrote on this date in every year of your archive. “Future notes” holds notes you’ve written to yourself for dates in the future.',
+    selectors: ['[data-nav="memories"]', '.filter-chip'],
+    body: 'Every entry on a given date across all years, plus notes you’ve written to your future self.',
   },
   {
-    title: 'Keep a backup',
+    title: 'Backups & settings',
     route: '',
-    selector: '.topbar-backup-btn',
-    body: 'Your entries only exist on this device. Click “Backup .zip” here to download a SQLite backup you can store somewhere safe. Press ? at any time for keyboard shortcuts.',
+    selectors: ['[data-nav="settings"]', '.topbar-backup-btn'],
+    body: 'Your entries live on this device only. Export .zip backups regularly — and press ? anytime for shortcuts.',
   },
 ];
 
-interface Rect {
-  top: number;
-  left: number;
-  width: number;
-  height: number;
+interface SpotRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
+
+const PAD = 6;
 
 export function TourOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [stepIndex, setStepIndex] = useState(0);
-  const [rect, setRect] = useState<Rect | null>(null);
+  const [rects, setRects] = useState<SpotRect[] | null>(null);
+  const [measuredStep, setMeasuredStep] = useState<number | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
-  const timerRefs = useRef<number[]>([]);
+  const attemptsRef = useRef(0);
 
   const base = isAppSubdomain() ? '' : '/app';
   const step = TOUR_STEPS[stepIndex];
 
-  const clearTimers = useCallback(() => {
-    timerRefs.current.forEach((id) => window.clearTimeout(id));
-    timerRefs.current = [];
-  }, []);
-
+  // Reset to step 1 whenever the tour opens (marks ready flag to avoid flash).
   useEffect(() => {
-    if (open) setStepIndex(0);
+    if (open) {
+      setStepIndex(0);
+      attemptsRef.current = 0;
+    }
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    clearTimers();
-    setRect(null);
-
-    const targetPath = step.route ? `${base}${step.route}` : base || '/';
-    const currentClean = location.pathname.replace(/\/$/, '') || '/';
-    const targetClean = targetPath.replace(/\/$/, '') || '/';
-
-    if (currentClean !== targetClean) {
-      navigate(targetPath);
+  const measureNow = useCallback(() => {
+    const found: SpotRect[] = [];
+    for (const sel of step.selectors) {
+      const el = document.querySelector(sel);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue; // hidden on mobile sidebar, etc.
+      found.push({
+        x: Math.max(4, r.left - PAD),
+        y: Math.max(4, r.top - PAD),
+        w: Math.min(r.width + PAD * 2, window.innerWidth - Math.max(4, r.left - PAD) - 4),
+        h: Math.min(r.height + PAD * 2, window.innerHeight - Math.max(4, r.top - PAD) - 4),
+      });
     }
+    return found;
+  }, [step]);
+
+  // Runs synchronously BEFORE browser paint -> text card and spotlight appear in the exact same frame.
+  useLayoutEffect(() => {
+    if (!open) {
+      setRects(null);
+      return;
+    }
+    attemptsRef.current = 0;
 
     let cancelled = false;
-    const findTarget = (attempt: number) => {
+    let timer: number | null = null;
+
+    const tick = () => {
       if (cancelled) return;
-      const el = step.selector ? document.querySelector(step.selector) : null;
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        const id = window.setTimeout(() => {
-          if (cancelled) return;
-          const r = el.getBoundingClientRect();
-          setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
-        }, 360);
-        timerRefs.current.push(id);
+      const targetPath = step.route ? `${base}${step.route}` : base || '/';
+      const clean = (p: string) => p.replace(/\/+$/, '') || '/';
+
+      if (clean(location.pathname) !== clean(targetPath)) {
+        navigate(targetPath);
+        timer = window.setTimeout(tick, 25);
         return;
       }
-      if (attempt < 30) {
-        const id = window.setTimeout(() => findTarget(attempt + 1), 100);
-        timerRefs.current.push(id);
+
+      const measured = measureNow();
+      if (measured.length > 0) {
+        // Instant scroll only (never smooth — smooth scroll causes 400ms lag and moving targets).
+        const lastSel = step.selectors[step.selectors.length - 1];
+        const anchorEl = document.querySelector(lastSel);
+        if (anchorEl) {
+          const r = anchorEl.getBoundingClientRect();
+          if (r.top < 90 || r.bottom > window.innerHeight - 80) {
+            anchorEl.scrollIntoView({ behavior: 'auto', block: 'center' });
+          }
+        }
+        // Measure immediately after any scroll — same frame as card render.
+        const finalRects = measureNow();
+        setRects(finalRects.length ? finalRects : measured);
+        setMeasuredStep(stepIndex);
+        return;
+      }
+
+      attemptsRef.current += 1;
+      if (attemptsRef.current < 20) {
+        timer = window.setTimeout(tick, 35);
       } else {
-        setRect(null); // fallback to centered card
+        setRects([]); // element not present — show centered card without spotlight
+        setMeasuredStep(stepIndex);
       }
     };
-    const kickoff = window.setTimeout(() => findTarget(0), 90);
-    timerRefs.current.push(kickoff);
 
+    tick();
     return () => {
       cancelled = true;
-      clearTimers();
+      if (timer != null) window.clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, stepIndex]);
+  }, [open, stepIndex, location.pathname]);
 
-  // Keep spotlight aligned on resize and scroll
+  // Keep spotlights aligned on resize/scroll without re-running navigation.
   useEffect(() => {
-    if (!open) return;
+    if (!open || !rects || rects.length === 0) return;
+    let raf = 0;
     const update = () => {
-      if (!step.selector) return;
-      const el = document.querySelector(step.selector);
-      if (el) {
-        const r = el.getBoundingClientRect();
-        setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
-      }
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const next = measureNow();
+        if (next.length) setRects(next);
+      });
     };
     window.addEventListener('resize', update);
     window.addEventListener('scroll', update, true);
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener('resize', update);
       window.removeEventListener('scroll', update, true);
     };
-  }, [open, step.selector]);
+  }, [open, rects !== null, measureNow]);
 
   const next = useCallback(() => {
-    if (stepIndex < TOUR_STEPS.length - 1) setStepIndex((i) => i + 1);
-    else onClose();
+    if (stepIndex < TOUR_STEPS.length - 1) {
+      attemptsRef.current = 0;
+      setRects((prev) => prev); // keep existing spotlights until next frame swaps in new ones (no dim flash)
+      setStepIndex((i) => i + 1);
+    } else {
+      onClose();
+    }
   }, [stepIndex, onClose]);
 
   const prev = useCallback(() => {
-    if (stepIndex > 0) setStepIndex((i) => i - 1);
+    if (stepIndex > 0) {
+      attemptsRef.current = 0;
+      setStepIndex((i) => i - 1);
+    }
   }, [stepIndex]);
 
   useEffect(() => {
@@ -173,70 +214,64 @@ export function TourOverlay({ open, onClose }: { open: boolean; onClose: () => v
 
   if (!open) return null;
 
-  // Position tooltip card without overflowing the viewport.
-  const cardWidth = Math.min(360, window.innerWidth - 32);
-  let cardStyle: React.CSSProperties;
-  if (!rect || rect.height > window.innerHeight * 0.7) {
-    cardStyle = { left: '50%', top: '50%', transform: 'translate(-50%, -50%)', width: cardWidth };
-  } else {
-    const pad = 10;
-    const spotTop = Math.max(8, rect.top - pad);
-    const spotLeft = Math.max(8, rect.left - pad);
-    const spotW = Math.min(rect.width + pad * 2, window.innerWidth - spotLeft - 8);
-    const spotH = Math.min(rect.height + pad * 2, window.innerHeight - spotTop - 8);
-    void spotW;
-    void spotH;
-
-    const spaceBelow = window.innerHeight - (spotTop + spotH);
-    const estimatedCardH = 250;
-    let left = Math.max(16, Math.min(spotLeft, window.innerWidth - cardWidth - 16));
-    let top: number;
-    if (spaceBelow >= estimatedCardH) {
-      top = spotTop + spotH + 14;
-    } else if (spotTop >= estimatedCardH + 14) {
-      top = Math.max(12, spotTop - estimatedCardH - 14);
-    } else {
-      top = Math.max(12, Math.min(window.innerHeight - estimatedCardH - 12, spotTop + 24));
-    }
-    cardStyle = { left, top, width: cardWidth };
-  }
-
-  const spotlightStyle: React.CSSProperties | null = rect
-    ? {
-        position: 'fixed',
-        top: Math.max(6, rect.top - 8),
-        left: Math.max(6, rect.left - 8),
-        width: Math.max(24, Math.min(rect.width + 16, window.innerWidth - Math.max(6, rect.left - 8) - 6)),
-        height: Math.max(24, Math.min(rect.height + 16, window.innerHeight - Math.max(6, rect.top - 8) - 6)),
-        borderRadius: 14,
-        boxShadow: '0 0 0 9999px rgba(14, 18, 15, 0.58)',
-        border: '2px solid var(--accent-button-bg)',
-        pointerEvents: 'none',
-        zIndex: 1501,
-        transition: 'top 220ms ease, left 220ms ease, width 220ms ease, height 220ms ease',
-      }
-    : null;
+  const showSpots = Boolean(rects && rects.length > 0 && measuredStep === stepIndex);
+  const textReady = measuredStep === stepIndex;
 
   return (
     <div className="tour-layer" role="dialog" aria-modal="true" aria-label="App tour">
-      {!rect && <div className="tour-dim-full" />}
-      {spotlightStyle && <div style={spotlightStyle} className="tour-spotlight" />}
+      <svg
+        style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', zIndex: 1501, pointerEvents: 'none' }}
+        aria-hidden="true"
+      >
+        <defs>
+          <mask id="fyb-tour-mask" maskUnits="userSpaceOnUse">
+            <rect x="0" y="0" width="100%" height="100%" fill="white" />
+            {showSpots &&
+              rects!.map((r, i) => (
+                <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} rx={12} fill="black" />
+              ))}
+          </mask>
+        </defs>
+        <rect
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+          fill="rgba(14, 18, 15, 0.52)"
+          mask="url(#fyb-tour-mask)"
+          style={showSpots ? undefined : { display: 'none' }}
+        />
+        {showSpots &&
+          rects!.map((r, i) => (
+            <rect
+              key={`b-${i}`}
+              x={r.x}
+              y={r.y}
+              width={r.w}
+              height={r.h}
+              rx={12}
+              fill="none"
+              stroke="var(--accent-button-bg)"
+              strokeWidth={2}
+            />
+          ))}
+      </svg>
 
-      <div className="tour-card" style={{ ...cardStyle, position: 'fixed', zIndex: 1502 }}>
+      <div className="tour-card tour-card-docked">
         <div className="tour-card-top">
           <span className="tour-step-count">Step {stepIndex + 1} of {TOUR_STEPS.length}</span>
           <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} onClick={onClose} aria-label="Close tour">
             <X size={16} />
           </button>
         </div>
-        <h3 className="tour-title">{step.title}</h3>
-        <p className="tour-body">{step.body}</p>
+        <h3 className="tour-title" style={{ visibility: textReady ? 'visible' : 'hidden' }}>{step.title}</h3>
+        <p className="tour-body" style={{ visibility: textReady ? 'visible' : 'hidden' }}>{step.body}</p>
         <div className="tour-progress-track">
           <div className="tour-progress-fill" style={{ width: `${((stepIndex + 1) / TOUR_STEPS.length) * 100}%` }} />
         </div>
         <div className="tour-footer">
           <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-            Skip tour
+            Skip
           </button>
           <div style={{ display: 'flex', gap: 8 }}>
             {stepIndex > 0 && (
@@ -244,8 +279,8 @@ export function TourOverlay({ open, onClose }: { open: boolean; onClose: () => v
                 <ArrowLeft size={14} /> Back
               </button>
             )}
-            <button type="button" className="btn btn-primary btn-sm" onClick={next} autoFocus>
-              {stepIndex === TOUR_STEPS.length - 1 ? 'Finish' : 'Next'}
+            <button type="button" className="btn btn-primary btn-sm" onClick={next}>
+              {stepIndex === TOUR_STEPS.length - 1 ? 'Done' : 'Next'}
               {stepIndex < TOUR_STEPS.length - 1 && <ArrowRight size={14} />}
             </button>
           </div>

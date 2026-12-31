@@ -57,6 +57,10 @@ Want to see what five years of overlapping memories, heatmaps, and streaks feel 
 
 **Your real entries are never touched.** Sample entries have IDs prefixed with `fyb-sample-`. Clicking **Remove sample entries** in Settings removes only those IDs, and an automatic snapshot is taken both before loading and before removing.
 
+## Search (typos welcome)
+
+Search (`/`) uses fuzzy matching on top of exact and prefix matching — misspelled words like `freind` still find `friend`, and `firsst` finds `first`. Results rank exact phrases first, then exact words, prefixes, and close typos, and highlight the actual matched words in the entry. Filter by year or tag, and sort by **Best match**, newest, or oldest.
+
 ## Guided tour
 
 Fiveyearsbook includes a built-in, 7-step interactive tour that highlights real controls on real pages (it navigates you from the Five-Year Log to Calendar, Insights, Memories, and Backups).
@@ -78,6 +82,8 @@ You can start it in four ways:
 
 During the tour:
 
+- Steps appear instantly with a docked bottom card — copy only becomes visible once its spotlight targets are measured, so text and highlight never drift apart.
+- Both the relevant **sidebar link** and the **page section** are spotlighted together (and the sidebar link turns active). On small mobile screens only visible page elements are outlined.
 - Click **Next** / **Back** or press **`→` / `←`** to move between steps.
 - Press **`Esc`** or click **Skip tour** / **`×`** to close the tour (and remove `tour=1` from the URL).
 - Click **Finish** on step 7 to return to normal writing.

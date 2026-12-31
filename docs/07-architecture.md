@@ -72,7 +72,7 @@ The invariant is simple: **`JournalDatabase` in `dbRef.current` is always the au
 
 1. A mutation runs synchronously against SQLite in WASM.
 2. React projection updates immediately (UI shows the new entry in the same frame).
-3. Entry mutations call `schedulePersist()`, which marks `saveState = 'pending'` and sets a **150 ms debounce timer**. Settings changes (`updateSettings`) skip the debounce and call `persistNow()` immediately since preference changes are discrete clicks.
+3. Entry and settings mutations call `schedulePersist()`, which marks `saveState = 'pending'` and coalesces rapid changes into a **150 ms debounce timer**. `persistNow()` runs on a **serialized promise queue** (`persistChainRef`) so writes never run concurrently or out of order — each queued write reads the latest SQLite bytes at execution time. Settings (like the journal name input) never trigger 15 overlapping exports per word typed.
 4. `persistNow()` runs `db.exportBytes()` (serializes the SQLite file into a fresh `Uint8Array`), writes it into IndexedDB `state` store (`put(copy, 'sqlite')`), sets `lastSavedAt` and `saveState = 'saved'`, and broadcasts `{ type: 'saved', senderId }` on `BroadcastChannel('fiveyearsbook-sync-v1')`.
 5. `visibilitychange` (when document becomes hidden) and `pagehide` flush any pending debounce immediately.
 6. Tabs receiving a `saved` broadcast from a different `TAB_ID` read the latest bytes from IndexedDB, open a **new** `JournalDatabase` (validating integrity), swap `dbRef.current`, close the old `Database` handle, and refresh their React projection.

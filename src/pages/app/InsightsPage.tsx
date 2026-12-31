@@ -114,7 +114,7 @@ export function InsightsPage() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Reflection analytics</h1>
-          <p className="page-subtitle">A gentle mirror of your consistency — never a guilt trip. Streaks count entries dated today or earlier.</p>
+          <p className="page-subtitle">Streaks, weeks, and writing habits.</p>
         </div>
         <div className="page-head-actions">
           <AppLink to="/print" className="btn btn-secondary btn-sm">
@@ -131,7 +131,7 @@ export function InsightsPage() {
           </div>
           <div className="kpi-value">{streaks.currentStreak}<small>{streaks.currentStreak === 1 ? 'day' : 'days'}</small></div>
           <div className="kpi-sub">
-            {streaks.writtenToday ? 'Written today — streak is safe for today.' : streaks.currentStreak > 0 ? 'Write today to keep it going.' : 'Write today to start a streak.'}
+            {streaks.writtenToday ? 'Written today' : streaks.currentStreak > 0 ? 'Write today to extend' : 'Write today to start'}
           </div>
         </div>
 
@@ -141,7 +141,7 @@ export function InsightsPage() {
             <Trophy size={16} />
           </div>
           <div className="kpi-value">{streaks.longestStreak}<small>{streaks.longestStreak === 1 ? 'day' : 'days'}</small></div>
-          <div className="kpi-sub">{streaks.totalDaysWritten.toLocaleString()} total days written overall</div>
+          <div className="kpi-sub">{streaks.totalDaysWritten.toLocaleString()} days written total</div>
         </div>
 
         <div className="kpi-card">
@@ -154,7 +154,7 @@ export function InsightsPage() {
             <div className="progress-fill" style={{ width: `${yp.percent}%` }} />
           </div>
           <div className="kpi-sub">
-            {thisYear} is {yp.percent.toFixed(1)}% gone · Day {yp.dayOfYear} of {daysInYear(thisYear)}
+            Day {yp.dayOfYear} of {daysInYear(thisYear)}
           </div>
         </div>
 
@@ -165,7 +165,7 @@ export function InsightsPage() {
           </div>
           <div className="kpi-value" style={{ fontFamily: 'var(--font-mono)', fontSize: 36 }}>{weekInfo.label}</div>
           <div className="kpi-sub">
-            Week {weekInfo.week} of {weekInfo.total} {weekInfo.kind === 'ISO-8601' ? 'ISO weeks' : 'calendar weeks'} in {thisYear}
+            Week {weekInfo.week} of {weekInfo.total} in {thisYear}
           </div>
         </div>
       </div>
@@ -204,7 +204,7 @@ export function InsightsPage() {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <div>
               <h2 className="section-card-title">Writing across years</h2>
-              <p className="section-card-sub" style={{ marginBottom: 12 }}>Days with at least one entry in each year</p>
+              <p className="section-card-sub" style={{ marginBottom: 12 }}>Days written per year</p>
             </div>
             <div className="segmented">
               <button type="button" className={yearScope === 'span' ? 'active' : ''} onClick={() => setYearScope('span')}>5-year span</button>
@@ -243,7 +243,7 @@ export function InsightsPage() {
 
         <div className="card card-pad">
           <h2 className="section-card-title">Mood &amp; rhythm</h2>
-          <p className="section-card-sub">Which days you write on, and how they felt</p>
+          <p className="section-card-sub">By weekday and mood</p>
 
           <div className="rhythm-bars">
             {orderedRhythm.map((r) => (
@@ -310,7 +310,7 @@ export function InsightsPage() {
       {topTags.length > 0 && (
         <div className="card card-pad">
           <h2 className="section-card-title">Recurring themes &amp; tags</h2>
-          <p className="section-card-sub">Topics that keep appearing in your writing — click to search</p>
+          <p className="section-card-sub">Click to search</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {topTags.map(([tag, count]) => (
               <AppLink key={tag} to={`/search?tag=${encodeURIComponent(tag)}`} className="pill" style={{ padding: '6px 13px', fontSize: 13 }}>

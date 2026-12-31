@@ -83,7 +83,7 @@ async function run() {
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1600); // let sql.js WASM finish booting
     assert((await page.title()).includes('Fiveyearsbook'), 'Landing page has Fiveyearsbook title');
-    const perspective = await page.textContent('.perspective-statement');
+    const perspective = await page.textContent('h1.hero-title');
     const nowForAnchor = new Date();
     const thisYear = nowForAnchor.getFullYear();
     const isNye = nowForAnchor.getMonth() === 11 && nowForAnchor.getDate() === 31;
@@ -266,6 +266,16 @@ async function run() {
     const scrollY = await mPage.evaluate(() => window.scrollY);
     assert(scrollY === 0, `Mobile page stays at top (scrollY=${scrollY}) despite auto-focused editor`);
     assert(await mPage.locator('.app-mobile-bottom-nav').isVisible(), 'Mobile bottom navigation is visible');
+
+    // Android PWA fit: no horizontal page overflow on mobile routes (prevents forced zoom-out)
+    for (const route of ['/app', '/app/calendar', '/app/insights']) {
+      await mPage.goto(`${BASE}${route}`, { waitUntil: 'networkidle' });
+      await mPage.waitForSelector('.year-column, .calendar-grid, .page-title', { timeout: 15000 });
+      const fits = await mPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+      assert(fits, `Mobile viewport ${route} has no horizontal overflow (fits screen width)`);
+    }
+    await mPage.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+    assert(await mPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Mobile landing page has no horizontal overflow');
     await mobileCtx.close();
 
     console.log('\n[11] Guided tour, shortcuts modal & Five-Year Log shortcuts');
@@ -363,6 +373,49 @@ async function run() {
     assert((await oPage.textContent('.app-content')).includes('Written completely offline during E2E test.'), 'Offline entry saves into local SQLite and renders');
     await offlineCtx.setOffline(false);
     await offlineCtx.close();
+
+    console.log('\n[13] Journal rename with spaces, fuzzy typo search & fast synced tour');
+    await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
+    const titleInput = page.locator('input[aria-label="Journal name"]');
+    await titleInput.click({ clickCount: 3 });
+    await page.keyboard.press('Backspace');
+    await titleInput.pressSequentially('My Custom Diary');
+    assert((await titleInput.inputValue()) === 'My Custom Diary', 'Journal name accepts typed spaces and deletes default cleanly');
+    assert((await page.textContent('.journal-title-small')).includes('My Custom Diary'), 'Sidebar reflects custom journal name immediately');
+    await page.waitForFunction(() => document.querySelector('.save-pill')?.textContent?.includes('Saved locally'), null, { timeout: 10000 });
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('input[aria-label="Journal name"]');
+    assert((await page.locator('input[aria-label="Journal name"]').inputValue()) === 'My Custom Diary', 'Custom journal name persists after reload');
+    await page.locator('input[aria-label="Journal name"]').fill('My Five-Year Journal');
+    await page.locator('input[aria-label="Journal name"]').blur();
+    await page.waitForTimeout(300);
+
+    // Fuzzy search for a typo of "first" ("firsst") finds our saved first-line entry and highlights it
+    await page.goto(`${BASE}/app/search`, { waitUntil: 'networkidle' });
+    await page.fill('.search-bar-input', 'firsst');
+    await page.waitForTimeout(600);
+    assert((await page.textContent('.app-content')).includes('My very first line written straight from the homepage.'), 'Fuzzy search finds entry despite typo ("firsst")');
+    assert((await page.locator('.entry-body mark').count()) > 0, 'Fuzzy search highlights matched word in entry');
+
+    // Fast tour: step 4 highlights Calendar in sidebar AND spotlights page; sidebar becomes active
+    await page.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.year-column');
+    await page.click('.app-sidebar button:has-text("Take a tour")');
+    await page.waitForSelector('.tour-card-docked');
+    // Move to step 4 (Calendar & heatmap)
+    for (const expectedTitle of ['Prompts & writing', 'Your five-year window', 'Calendar & heatmap']) {
+      await page.click('.tour-card-docked button:has-text("Next")');
+      await page.waitForFunction((expected) => {
+        const el = document.querySelector('.tour-title');
+        return el && getComputedStyle(el).visibility === 'visible' && el.textContent === expected;
+      }, expectedTitle);
+    }
+    assert(page.url().includes('/calendar'), 'Tour navigated to Calendar route for step 4');
+    assert(await page.locator('[data-nav="calendar"]').evaluate((el) => el.classList.contains('active')), 'Sidebar Calendar link is active during tour Calendar step');
+    const cutouts = await page.locator('mask#fyb-tour-mask rect[fill="black"]').count();
+    assert(cutouts >= 2, `Tour spotlights both sidebar and page content simultaneously (${cutouts} cutouts)`);
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.tour-card-docked', { state: 'detached' });
 
     assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
     console.log('\n✔ All E2E browser tests passed.');

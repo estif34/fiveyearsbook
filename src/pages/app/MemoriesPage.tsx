@@ -88,7 +88,7 @@ export function MemoriesPage() {
       <div className="page-head">
         <div>
           <h1 className="page-title">Past, memories &amp; future</h1>
-          <p className="page-subtitle">Reflect on days long ago, rediscover other years outside your current five-year window, or write to your future self.</p>
+          <p className="page-subtitle">Revisit past days or write to your future self.</p>
         </div>
       </div>
 
@@ -112,7 +112,7 @@ export function MemoriesPage() {
                 Every {MONTH_NAMES[selMonth - 1]} {safeDay} in your journal
               </h2>
               <p className="section-card-sub" style={{ marginBottom: 0 }}>
-                Includes years both inside and outside your current five-year log window.
+                Every year in your archive for this date.
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -173,7 +173,7 @@ export function MemoriesPage() {
                   <Hourglass size={19} color="var(--accent-text)" /> Write to your future self
                 </h2>
                 <p className="section-card-sub" style={{ marginBottom: 0 }}>
-                  Saved on the exact calendar date you choose. It appears in that future year’s Five-Year Log column as soon as that year arrives.
+                  Opens on that date in your future Five-Year Log.
                 </p>
               </div>
             </div>
@@ -232,7 +232,7 @@ export function MemoriesPage() {
             <div className="card empty-state">
               <h3>No notes to the future yet</h3>
               <p style={{ maxWidth: 460, margin: '0 auto 18px' }}>
-                Write a hope, a question, or a reminder for the person you’ll be in a year or five. Future notes never affect your reflection streak.
+                Notes for future dates don’t count toward streaks.
               </p>
             </div>
           ) : (

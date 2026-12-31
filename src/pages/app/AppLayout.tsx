@@ -144,12 +144,12 @@ export function AppLayout() {
   const rootTo = onSubdomain ? '/' : '/app';
 
   const navItems = [
-    { to: rootTo, end: true, label: 'Five-Year Log', short: 'Log', icon: Columns3 },
-    { to: `${base}/calendar`, end: false, label: 'Calendar', short: 'Calendar', icon: CalendarDays },
-    { to: `${base}/insights`, end: false, label: 'Insights', short: 'Insights', icon: TrendingUp },
-    { to: `${base}/memories`, end: false, label: 'Past & future', short: 'Memories', icon: Hourglass },
-    { to: `${base}/search`, end: false, label: 'Search', short: 'Search', icon: Search },
-    { to: `${base}/settings`, end: false, label: 'Settings', short: 'Settings', icon: SlidersHorizontal },
+    { to: rootTo, end: true, label: 'Five-Year Log', short: 'Log', icon: Columns3, key: 'log' },
+    { to: `${base}/calendar`, end: false, label: 'Calendar', short: 'Calendar', icon: CalendarDays, key: 'calendar' },
+    { to: `${base}/insights`, end: false, label: 'Insights', short: 'Insights', icon: TrendingUp, key: 'insights' },
+    { to: `${base}/memories`, end: false, label: 'Past & future', short: 'Memories', icon: Hourglass, key: 'memories' },
+    { to: `${base}/search`, end: false, label: 'Search', short: 'Search', icon: Search, key: 'search' },
+    { to: `${base}/settings`, end: false, label: 'Settings', short: 'Settings', icon: SlidersHorizontal, key: 'settings' },
   ];
 
   const today = todayKey();
@@ -186,14 +186,14 @@ export function AppLayout() {
               <LogoWordmark />
             </HomeLink>
           </div>
-          <div className="journal-title-small" title={settings.journalTitle}>{settings.journalTitle}</div>
+          <div className="journal-title-small" title={settings.journalTitle}>{settings.journalTitle.trim() || 'My Five-Year Journal'}</div>
         </div>
 
         <nav className="sidebar-nav">
           {navItems.map((item) => {
             const Icon = item.icon;
             return (
-              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+              <NavLink key={item.to} to={item.to} end={item.end} data-nav={item.key} className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
                 <Icon size={18} strokeWidth={1.8} />
                 <span>{item.label}</span>
                 {item.label === 'Search' && <kbd style={{ marginLeft: 'auto', fontSize: 10, opacity: 0.6 }}>/</kbd>}
@@ -222,7 +222,7 @@ export function AppLayout() {
           </div>
           <div className="sidebar-streak-num">{streaks.currentStreak} {streaks.currentStreak === 1 ? 'day' : 'days'}</div>
           <div className="sidebar-streak-sub">
-            {streaks.writtenToday ? 'Written today — well done.' : streaks.currentStreak > 0 ? 'Write today to keep it alive.' : 'A single line starts one.'}
+            {streaks.writtenToday ? 'Written today.' : streaks.currentStreak > 0 ? 'Write today to extend.' : 'One line starts it.'}
           </div>
           <NavLink to={`${base}/insights`} className="btn btn-subtle btn-sm" style={{ width: '100%' }}>
             View insights
@@ -310,7 +310,7 @@ export function AppLayout() {
         </main>
       </div>
 
-      {welcomeNudgeVisible && !tourOpen && (
+      {welcomeNudgeVisible && !tourOpen && !shortcutsOpen && (
         <div className="welcome-nudge card" role="region" aria-label="Welcome to Fiveyearsbook">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
             <strong style={{ fontSize: 14, fontWeight: 600 }}>New to Fiveyearsbook?</strong>
@@ -319,7 +319,7 @@ export function AppLayout() {
             </button>
           </div>
           <p style={{ fontSize: 12.5, color: 'var(--text-secondary)', margin: '6px 0 12px', lineHeight: 1.5 }}>
-            Take a 1-minute tour of the Five-Year Log, backups, and shortcuts — or just start writing on today’s page.
+            A 1-minute tour of the log, backups, and shortcuts — or start writing now.
           </p>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="btn btn-primary btn-sm" onClick={startTourFromNudge}>

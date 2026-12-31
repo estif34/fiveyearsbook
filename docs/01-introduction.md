@@ -33,6 +33,7 @@ Fiveyearsbook keeps the emotional core and removes the limits.
 | **Daily questions** | 366 curated prompts — one for every calendar day plus February 29 — so the **same question returns on the same date every year**. Custom rotating questions or free writing too. |
 | **Reflection analytics** | Current and longest streaks, year progress percentage, week badges (`W1` through `W53` — ISO or simple), five-year span progress, word counts, moods, and weekday rhythm. |
 | **Heatmaps & calendar** | A GitHub-style contribution heatmap for a calendar year, the past 6 months, or the past 12 months, plus a month planner with entry previews. |
+| **Fuzzy search** | Search all entries, prompts, and tags with typo tolerance (Damerau-Levenshtein edit distance) plus exact-phrase ranking and real-word highlighting. |
 | **Backups** | Actual Budget–style **`.zip` containing a real SQLite database** plus a checksummed manifest, with optional AES-256-GCM password encryption. Merge or replace import, automatic local snapshots, JSON and Markdown exports. |
 | **Installable & offline (PWA)** | Installable on desktop and mobile with app icons and a manifest. After the first online visit, a service worker caches the app shell and SQLite WASM engine so journaling works completely offline. |
 | **Print / PDF year review** | Print-ready book-formatted pages for a single year, your five-year span, or all entries — save via your browser's "Save as PDF". |
@@ -60,7 +61,7 @@ Fiveyearsbook ships **one codebase and one build** that adapts to its hostname:
 Fiveyearsbook has **no backend server and no user accounts**.
 
 1. Your journal is stored inside your browser as a genuine **SQLite 3 database** running on WebAssembly (`sql.js`).
-2. After every change, the serialized SQLite file is saved into **IndexedDB** on your device (coalesced by 150 ms for entry writes, immediate for settings changes, and flushed when you switch tabs or close the page). The top bar only displays **Saved locally** after the IndexedDB write has completed.
+2. After every change, the serialized SQLite file is written into **IndexedDB** on your device via a serialized write queue (150 ms coalescing for rapid typing, flushed on tab switch or close). The top bar only displays **Saved locally** once the write has completed.
 3. Nothing is ever uploaded to a Fiveyearsbook server. There isn't one.
 4. Because the live database *is* SQLite, exporting a `.zip` backup is not a lossy conversion — it is the real database file inside a zip archive with a manifest and checksum.
 

@@ -198,7 +198,7 @@ export function FiveYearLogPage() {
         <div>
           <h1 className="page-title">Five-Year Log</h1>
           <p className="page-subtitle">
-            {monthDayLabel} across five years — read what came before, write for now, leave a note for what’s ahead.
+            {monthDayLabel} · one date, five years.
           </p>
         </div>
         <div className="page-head-actions">
@@ -263,7 +263,7 @@ export function FiveYearLogPage() {
           </span>
           {viewStartYear === todayYearInSpan(spanProgress) && spanProgress.status === 'active' && (
             <span className="pill" style={{ fontSize: 11 }}>
-              Year {spanProgress.activeYearOfFive} of 5 · {spanProgress.percent}% through span
+              Year {spanProgress.activeYearOfFive}/5 · {spanProgress.percent}%
             </span>
           )}
         </div>
@@ -375,11 +375,7 @@ export function FiveYearLogPage() {
                   isFuture ? (
                     <div className="blank-year-box future-box">
                       <span className="blank-year-icon"><Hourglass size={20} strokeWidth={1.6} /></span>
-                      <p>
-                        A page for {monthDayLabel} in {year}.
-                        <br />
-                        Write a note to your future self.
-                      </p>
+                      <p>Note to your {year} self</p>
                       <button type="button" className="btn btn-subtle btn-sm" onClick={() => openEditorFor(targetDate, false)}>
                         <PenLine size={13} /> Write to future me
                       </button>
@@ -387,7 +383,7 @@ export function FiveYearLogPage() {
                   ) : (
                     <div className="blank-year-box">
                       <p style={{ marginTop: 0 }}>
-                        {isCurrentYear ? 'Nothing written yet for today.' : `A blank page in ${year} — you can still remember.`}
+                        {isCurrentYear ? 'Nothing written yet.' : `Nothing in ${year} yet.`}
                       </p>
                       <button type="button" className={`btn ${isCurrentYear ? 'btn-primary' : 'btn-subtle'} btn-sm`} onClick={() => openEditorFor(targetDate, false)}>
                         <PenLine size={13} /> {isCurrentYear ? 'Write for today' : `Write for ${year}`}
@@ -409,13 +405,10 @@ export function FiveYearLogPage() {
         })}
       </div>
 
-      <div style={{ marginTop: 22, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, fontSize: 12, color: 'var(--text-muted)' }}>
-        <span>
-          Tip: click any past year’s “Write for {monthDayLabel}” to fill in memories from previous years — they’ll sit side by side with this year.
-        </span>
+      <div style={{ marginTop: 18, display: 'flex', justifyContent: 'flex-end', fontSize: 12, color: 'var(--text-muted)' }}>
         <span>
           <AppLink to={`/memories`} style={{ color: 'var(--accent-text)' }}>
-            Browse all past years &amp; future notes →
+            Browse past &amp; future notes →
           </AppLink>
         </span>
       </div>
@@ -428,11 +421,11 @@ export function FiveYearLogPage() {
 
 function presetLabel(preset: string): string {
   switch (preset) {
-    case 'past-ending-this': return 'past 5 years ending this year';
+    case 'past-ending-this': return 'past 5 years';
     case 'past-complete': return 'five complete past years';
-    case 'next-starting-this': return 'five years starting this year';
+    case 'next-starting-this': return 'starting this year';
     case 'next-starting-next': return 'next five years';
-    case 'custom': return 'custom start year';
+    case 'custom': return 'custom';
     default: return '';
   }
 }

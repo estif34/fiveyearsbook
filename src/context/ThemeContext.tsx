@@ -78,8 +78,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // storage blocked
     }
+    // Keep Android system status/navigation bars and PWA title bar in sync with surface color
+    // so there is never a stuck strip below the bottom navigation when switching themes.
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', resolvedTheme === 'dark' ? '#191715' : '#f6f2ea');
+    if (metaTheme) metaTheme.setAttribute('content', resolvedTheme === 'dark' ? '#211e1b' : '#fcfaf5');
   }, [appearance, resolvedTheme]);
 
   const setMode = useCallback((mode: AppearanceSettings['mode']) => setAppearance((a) => ({ ...a, mode })), []);
