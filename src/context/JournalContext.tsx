@@ -847,6 +847,23 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
 
   const sampleCount = useMemo(() => entries.filter(isSampleEntry).length, [entries]);
 
+  // One-time upgrade (v1.1): switch installs still on the old default span (past 5 years ending
+  // this year) to "Five years starting this year" so today's year is Year 1. Explicit choices made
+  // after this run stick; sample-data demo span is intentionally left untouched.
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      const flag = 'fyb.spanDefaultMigrated.v2';
+      if (localStorage.getItem(flag) === '1') return;
+      localStorage.setItem(flag, '1');
+      if (sampleCount === 0 && settings.spanPreset === 'past-ending-this') {
+        updateSettings({ spanPreset: 'next-starting-this' });
+      }
+    } catch {
+      // Ignore storage errors — default still applies for fresh installs.
+    }
+  }, [ready, sampleCount, settings.spanPreset, updateSettings]);
+
   const value = useMemo<JournalContextValue>(
     () => ({
       ready,

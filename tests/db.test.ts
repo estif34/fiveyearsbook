@@ -141,7 +141,7 @@ describe('JournalDatabase (real SQLite via sql.js WASM)', () => {
   it('normalizes and sanitizes tags and settings defensively', () => {
     expect(normalizeTags(['#My Tag', 'my tag', '  ', 123, 'UPPER'])).toEqual(['my-tag', 'upper']);
     const s = sanitizeSettings({ spanPreset: 'bogus' as never, customStartYear: -50, customPrompts: ['ok', 123 as never] });
-    expect(s.spanPreset).toBe('past-ending-this');
+    expect(s.spanPreset).toBe('next-starting-this');
     expect(s.customStartYear).toBe(100);
     expect(s.customPrompts).toEqual(['ok']);
   });

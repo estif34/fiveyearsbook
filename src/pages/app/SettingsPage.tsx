@@ -110,9 +110,9 @@ export function SettingsPage() {
 
   const thisYear = new Date().getFullYear();
   const presetList: { preset: SpanPreset; title: string; desc: string }[] = [
-    { preset: 'past-ending-this', title: 'This year + past 4 years', desc: 'Today is the last column.' },
+    { preset: 'next-starting-this', title: 'Five years starting this year (default)', desc: `${thisYear} is Year 1 — today's year comes first.` },
+    { preset: 'past-ending-this', title: 'This year + past 4 years', desc: `${thisYear - 4} – ${thisYear}: this year is Year 5.` },
     { preset: 'past-complete', title: 'Five complete past years', desc: 'Five finished years before this one.' },
-    { preset: 'next-starting-this', title: 'Five years starting this year', desc: 'Today is Year 1 of 5.' },
     { preset: 'next-starting-next', title: 'The next five years', desc: 'Five years ahead, starting next year.' },
     { preset: 'custom', title: 'Custom start year', desc: 'Pick any starting year.' },
   ];

@@ -5,8 +5,8 @@ import { applyMigrations, APP_ID, APP_VERSION, CURRENT_SCHEMA_VERSION, SCHEMA_SQ
 import { isValidDateKey } from './date';
 
 export const DEFAULT_JOURNAL_SETTINGS: JournalSettings = {
-  spanPreset: 'past-ending-this',
-  customStartYear: new Date().getFullYear() - 4,
+  spanPreset: 'next-starting-this',
+  customStartYear: new Date().getFullYear(),
   entryStyle: 'spacious',
   promptMode: 'classic',
   customPrompts: [],
@@ -63,8 +63,8 @@ export function normalizeTags(tags: unknown): string[] {
 export function sanitizeSettings(raw: Partial<JournalSettings> | null | undefined): JournalSettings {
   const merged: JournalSettings = { ...DEFAULT_JOURNAL_SETTINGS, ...(raw || {}) };
   const validPresets = ['past-ending-this', 'past-complete', 'next-starting-this', 'next-starting-next', 'custom'];
-  if (!validPresets.includes(merged.spanPreset)) merged.spanPreset = 'past-ending-this';
-  if (!Number.isFinite(merged.customStartYear)) merged.customStartYear = new Date().getFullYear() - 4;
+  if (!validPresets.includes(merged.spanPreset)) merged.spanPreset = DEFAULT_JOURNAL_SETTINGS.spanPreset;
+  if (!Number.isFinite(merged.customStartYear)) merged.customStartYear = DEFAULT_JOURNAL_SETTINGS.customStartYear;
   merged.customStartYear = Math.min(9999, Math.max(100, Math.round(merged.customStartYear)));
   merged.entryStyle = merged.entryStyle === 'compact' ? 'compact' : 'spacious';
   merged.promptMode = ['classic', 'custom', 'off'].includes(merged.promptMode) ? merged.promptMode : 'classic';

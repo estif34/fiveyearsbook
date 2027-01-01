@@ -33,7 +33,7 @@ Fiveyearsbook is a local-first, open-source **five-year journal diary**. It foll
 ## Features
 
 - **Five-Year Log as the main page** — one month and day across five years, Stack layout by default with Columns toggle, `?date=` deep links, and `T` / `[` / `]` navigation shortcuts.
-- **Configurable start year** — past five years ending this year, five complete past years, starting this year, next five years, or any custom start year, with temporary ±5-year window shifting.
+- **Configurable start year** — defaults to five years starting this year (current year is Year 1); also this year + past 4 years, five complete past years, next five years, or any custom start year, with temporary ±5-year window shifting.
 - **Past, present & future notes** — fill in missed days, browse *On This Day* across all years, explore past years by month, and write time-capsule notes to future dates (excluded from streaks).
 - **366 recurring daily questions** keyed by `MM-DD` so the same question returns on the same date each year (plus custom rotating questions or free writing).
 - **Fuzzy search** — typo-tolerant (Damerau-Levenshtein with transpositions), prefix and exact-phrase ranking, year/tag filters, and matched-word highlighting.

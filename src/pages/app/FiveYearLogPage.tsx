@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Columns3,
   Hourglass,
   PenLine,
@@ -20,6 +22,7 @@ import {
   dayOfYear,
   daysInYear,
   diffDays,
+  formatFullDate,
   formatMonthDay,
   formatShortDate,
   formatWeekday,
@@ -32,6 +35,7 @@ import {
   yearOf,
 } from '../../lib/date';
 import { getPromptForDate } from '../../lib/prompts';
+import { sortEntriesNewestFirst } from '../../lib/entryOrder';
 import { computeSpanProgress } from '../../lib/stats';
 import { EntryCard } from '../../components/EntryCard';
 import { EntryEditor } from '../../components/EntryEditor';
@@ -41,6 +45,7 @@ import { appTarget } from '../../lib/urls';
 import type { JournalEntry } from '../../lib/types';
 
 const LAYOUT_KEY = 'fyb.logLayout.v1';
+const QUICK_COLLAPSE_KEY = 'fyb.quickComposerCollapsed.v1';
 
 export function FiveYearLogPage() {
   const { entries, settings, getEntriesForDate } = useJournal();
@@ -70,6 +75,14 @@ export function FiveYearLogPage() {
   const [openDates, setOpenDates] = useState<Map<string, string | null>>(() => new Map());
   const navigate = useNavigate();
   const editorRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const quickComposerRef = useRef<HTMLDivElement>(null);
+  const [quickCollapsed, setQuickCollapsed] = useState<boolean>(() => {
+    try { return localStorage.getItem(QUICK_COLLAPSE_KEY) === '1'; } catch { return false; }
+  });
+  const [quickEpoch, setQuickEpoch] = useState(0);
+  const [quickPromptText, setQuickPromptText] = useState<string | null>(null);
+  const [quickPromptNonce, setQuickPromptNonce] = useState(0);
+  const [quickSavedTick, setQuickSavedTick] = useState(false);
 
   const writeParam = searchParams.get('write');
 
@@ -144,6 +157,22 @@ export function FiveYearLogPage() {
   const changeLayout = (next: 'columns' | 'stack') => {
     setLayout(next);
     try { localStorage.setItem(LAYOUT_KEY, next); } catch { /* ignore */ }
+  };
+
+  const toggleQuickCollapsed = (next: boolean) => {
+    setQuickCollapsed(next);
+    try { localStorage.setItem(QUICK_COLLAPSE_KEY, next ? '1' : '0'); } catch { /* ignore */ }
+  };
+
+  const handleQuickSaved = () => {
+    setQuickPromptText(null);
+    setQuickEpoch((n) => n + 1);
+    setQuickSavedTick(true);
+    window.setTimeout(() => setQuickSavedTick(false), 3200);
+    window.setTimeout(() => {
+      const ta = quickComposerRef.current?.querySelector('textarea');
+      ta?.focus({ preventScroll: true });
+    }, 40);
   };
 
   const openEditorFor = (dateKey: string, withPrompt: boolean) => {
@@ -329,15 +358,72 @@ export function FiveYearLogPage() {
         </div>
       )}
 
+      {selectedDate === today && (
+        <section className="today-quick-entry" aria-labelledby="today-quick-heading" ref={quickComposerRef}>
+          <div className="today-quick-head">
+            <div className="today-quick-title-wrap">
+              <span className="today-quick-icon"><PenLine size={15} /></span>
+              <div>
+                <div className="today-quick-title" id="today-quick-heading">
+                  {'Today'}
+                  <span className="today-quick-date">{formatFullDate(selectedDate)}</span>
+                </div>
+                <div className="today-quick-sub">Write straight for today — new notes appear at the top of today below.</div>
+              </div>
+            </div>
+            <div className="today-quick-actions">
+              {quickSavedTick && <span className="today-quick-saved" role="status">Added to the top</span>}
+              {settings.promptMode !== 'off' && prompt && !quickCollapsed && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => {
+                    setQuickPromptText(prompt.text);
+                    setQuickPromptNonce((n) => n + 1);
+                  }}
+                  title="Attach this date's daily question to the quick entry"
+                >
+                  <Sparkles size={13} /> Use question
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => toggleQuickCollapsed(!quickCollapsed)}
+                aria-label={quickCollapsed ? 'Expand quick entry' : 'Collapse quick entry'}
+                aria-expanded={!quickCollapsed}
+                title={quickCollapsed ? 'Show quick entry' : 'Hide quick entry'}
+              >
+                {quickCollapsed ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
+              </button>
+            </div>
+          </div>
+          {!quickCollapsed && (
+            <EntryEditor
+              key={`quick-${selectedDate}-${quickEpoch}`}
+              date={selectedDate}
+              compact
+              draftScope="quick-top"
+            hideDateLine
+              autoFocus={false}
+              initialPromptText={quickPromptText}
+              promptNonce={quickPromptNonce}
+              onSaved={handleQuickSaved}
+            />
+          )}
+        </section>
+      )}
+
+      
       <div className={layout === 'columns' ? 'log-grid' : 'log-stack'}>
         {years.map((year, idx) => {
           const targetDate = makeDateKey(year, monthDay);
-          const columnEntries = getEntriesForDate(targetDate).filter((e) => e.content.trim().length > 0);
+          const columnEntries = sortEntriesNewestFirst(getEntriesForDate(targetDate).filter((e) => e.content.trim().length > 0));
           const isCurrentYear = year === thisYear;
           const isPast = year < thisYear;
           const isFuture = year > thisYear;
           const isExplicitOpen = openDates.has(targetDate);
-          const autoOpenToday = isCurrentYear && selectedDate === today && targetDate === today && columnEntries.length === 0 && !dismissedAutoDates.has(targetDate);
+          const autoOpenToday = isCurrentYear && selectedDate === today && targetDate === today && columnEntries.length === 0 && !dismissedAutoDates.has(targetDate) && quickCollapsed;
           const showEditor = isExplicitOpen || autoOpenToday;
 
           return (
@@ -370,11 +456,7 @@ export function FiveYearLogPage() {
               </header>
 
               <div className="year-col-body">
-                {columnEntries.map((entry: JournalEntry) => (
-                  <EntryCard key={entry.id} entry={entry} compact={layout === 'columns'} />
-                ))}
-
-                {showEditor ? (
+                {showEditor && (
                   <div
                     ref={(el) => {
                       if (el) editorRefs.current.set(targetDate, el);
@@ -395,7 +477,13 @@ export function FiveYearLogPage() {
                       }}
                     />
                   </div>
-                ) : columnEntries.length === 0 ? (
+                )}
+
+                {columnEntries.map((entry: JournalEntry) => (
+                  <EntryCard key={entry.id} entry={entry} compact={layout === 'columns'} />
+                ))}
+
+                {!showEditor && (columnEntries.length === 0 ? (
                   isFuture ? (
                     <div className="blank-year-box future-box">
                       <span className="blank-year-icon"><Hourglass size={20} strokeWidth={1.6} /></span>
@@ -418,7 +506,7 @@ export function FiveYearLogPage() {
                   <button type="button" className="btn btn-ghost btn-sm year-col-add-more" onClick={() => openEditorFor(targetDate, false)}>
                     <Plus size={13} /> {isFuture ? 'Add another note' : 'Add another memory'}
                   </button>
-                )}
+                ))}
 
                 {monthDay === '02-29' && year % 4 !== 0 && (
                   <span className="leap-note">Non-leap year shown on Feb 28</span>

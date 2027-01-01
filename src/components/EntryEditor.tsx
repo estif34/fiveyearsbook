@@ -19,20 +19,26 @@ interface EntryEditorProps {
   date: string;
   entry?: JournalEntry | null;
   initialPromptText?: string | null;
+  promptNonce?: number;
+  draftScope?: string;
+  hideDateLine?: boolean;
   compact?: boolean;
   autoFocus?: boolean;
   onSaved?: (entry: JournalEntry | null) => void;
   onCancel?: () => void;
 }
 
-function draftKey(date: string, entryId?: string) {
-  return `fyb.draft.${entryId || 'new-' + date}`;
+function draftKey(date: string, entryId?: string, scope?: string) {
+  return `fyb.draft.${entryId || 'new-' + date}${scope ? ':' + scope : ''}`;
 }
 
 export function EntryEditor({
   date,
   entry,
   initialPromptText,
+  promptNonce,
+  draftScope,
+  hideDateLine = false,
   compact = false,
   autoFocus = true,
   onSaved,
@@ -55,13 +61,13 @@ export function EntryEditor({
     if (!entry && initialPromptText) {
       setPromptText(initialPromptText);
     }
-  }, [initialPromptText, entry]);
+  }, [initialPromptText, promptNonce, entry]);
 
   // Restore unsaved local draft if present.
   useEffect(() => {
     if (entry) return;
     try {
-      const saved = localStorage.getItem(draftKey(date));
+      const saved = localStorage.getItem(draftKey(date, undefined, draftScope));
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.content && typeof parsed.content === 'string') {
@@ -76,13 +82,13 @@ export function EntryEditor({
       // ignore
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, entry?.id]);
+  }, [date, entry?.id, draftScope]);
 
   // Persist draft locally on keystrokes for new entries (and modified existing ones).
   useEffect(() => {
     const baseContent = entry?.content ?? '';
     if (!content && mood === null && tags.length === 0) {
-      try { localStorage.removeItem(draftKey(date, entry?.id)); } catch { /* ignore */ }
+      try { localStorage.removeItem(draftKey(date, entry?.id, draftScope)); } catch { /* ignore */ }
       return;
     }
     if (content === baseContent && !hasDraft && !entry) {
@@ -91,7 +97,7 @@ export function EntryEditor({
     const timer = window.setTimeout(() => {
       try {
         localStorage.setItem(
-          draftKey(date, entry?.id),
+          draftKey(date, entry?.id, draftScope),
           JSON.stringify({ content, mood, tags, promptText }),
         );
       } catch {
@@ -99,7 +105,7 @@ export function EntryEditor({
       }
     }, 220);
     return () => window.clearTimeout(timer);
-  }, [content, mood, tags, promptText, date, entry?.id, entry?.content, hasDraft]);
+  }, [content, mood, tags, promptText, date, entry?.id, entry?.content, hasDraft, draftScope]);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -127,7 +133,7 @@ export function EntryEditor({
 
   const clearDraft = () => {
     try {
-      localStorage.removeItem(draftKey(date, entry?.id));
+      localStorage.removeItem(draftKey(date, entry?.id, draftScope));
     } catch {
       // ignore
     }
@@ -165,7 +171,7 @@ export function EntryEditor({
 
   return (
     <div className={`entry-editor ${compact ? 'compact' : ''}`}>
-      {date && !entry && (
+      {date && !entry && !hideDateLine && (
         <div className="editor-date-line">{formatFullDate(date)}</div>
       )}
       {promptText && (

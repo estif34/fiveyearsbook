@@ -394,6 +394,76 @@
   flex-shrink: 0;
 }
 
+.today-quick-entry {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: 14px 18px 16px;
+  margin-bottom: 22px;
+  box-shadow: var(--shadow-sm);
+}
+.today-quick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.today-quick-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.today-quick-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-softer);
+  color: var(--accent-text);
+  flex-shrink: 0;
+}
+.today-quick-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.today-quick-date {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.today-quick-sub {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.today-quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.today-quick-saved {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent-text);
+}
+.today-quick-entry .entry-editor {
+  margin-top: 10px;
+}
+.today-quick-entry .entry-editor:focus-within {
+  box-shadow: 0 0 0 3px var(--accent-softer);
+}
+
 /* Five-Year Grid */
 .log-grid {
   display: grid;

@@ -251,7 +251,7 @@ export function computeSpan(preset: SpanPreset, customStartYear: number, now: Da
       startYear = Math.min(9999, Math.max(100, Math.round(customStartYear) || current));
       break;
     default:
-      startYear = current - 4;
+      startYear = current;
   }
   const endYear = startYear + 4;
   return {

@@ -7,7 +7,7 @@ The Five-Year Log is the main page of the application.
 For the selected date, the log takes its **month and day (`MM-DD`)** and displays that month-day across five consecutive years (`startYear` through `startYear + 4`):
 
 - **Which date each card saves to:** each year card corresponds to `YYYY-MM-DD` for its year and the spread's month and day. Writing in the 2024 card saves to `2024-12-31`; writing in a 2031 card saves to `2031-12-31`.
-- **Multiple entries per day:** you can write more than one entry for the same date (for example a morning and an evening entry). Entries for a date are shown in chronological order, and **Add another memory** opens an extra editor for that date.
+- **Multiple entries per day, newest on top:** you can write more than one entry for the same date (for example a morning and an evening entry). Entries for a date are shown **newest first** (most recently added at the top), and **Add another memory** opens the new editor **above** existing entries so you never have to scroll down to write a new one.
 - **Empty-content behavior:** saving an existing entry after clearing its text deletes that entry. An unsaved new entry that is still blank is not stored.
 
 ### Navigation and layout
@@ -18,6 +18,7 @@ For the selected date, the log takes its **month and day (`MM-DD`)** and display
   - **Stack (default):** five year cards stacked vertically with the year header on the left on wide screens — calm to read and generous to write in.
   - **Columns:** five year cards side by side (horizontal scroll on narrower screens).
   - Layout preference is saved per device in `localStorage` (`fyb.logLayout.v1`).
+- **Quick entry box above all years (when viewing today):** a compact *Today* composer sits right above the five year cards whenever you're viewing today (below the daily question banner). Write and hit **Save entry** (or `⌘/Ctrl+S`) and the note is saved straight to today and appears at the top of today's year card below, while the box resets for your next thought. It has its own local draft key so it never mixes with an editor open inside a year card. Use the chevron button in its top-right to collapse or expand it (remembered per device); collapsing it restores the classic auto-open editor inside today's year card. **Use question** attaches the daily question to the quick entry.
 
 ### Year card labels
 
@@ -33,9 +34,9 @@ Configured in **Settings → Five-Year Log start year**. Let `Y` be the current 
 
 | Preset (`spanPreset`) | Range | Notes |
 | --- | --- | --- |
-| `past-ending-this` (default) | `Y-4` … `Y` | Today is in the fifth card. |
+| `next-starting-this` (default) | `Y` … `Y+4` | This year is Year 1 of 5 — today's year comes first. |
+| `past-ending-this` | `Y-4` … `Y` | Today is in Year 5 of 5. |
 | `past-complete` | `Y-5` … `Y-1` | Five complete past calendar years. |
-| `next-starting-this` | `Y` … `Y+4` | Today is in Year 1 of 5. |
 | `next-starting-next` | `Y+1` … `Y+5` | Five years starting next year. |
 | `custom` | `S` … `S+4` | `customStartYear` is clamped to 100–9999; span end is clamped visually to four-digit years. |
 
