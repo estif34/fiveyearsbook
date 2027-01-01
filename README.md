@@ -13,6 +13,7 @@ Fiveyearsbook is a local-first, open-source **five-year journal diary**. It foll
 | | |
 | --- | --- |
 | **Production** | Landing: **[fiveyearsbook.com](https://fiveyearsbook.com)** · App: **[app.fiveyearsbook.com](https://app.fiveyearsbook.com)** · Docs: **[fiveyearsbook.com/docs](https://fiveyearsbook.com/docs)** |
+| **Interactive demo** | **[fiveyearsbook.com/demo](https://fiveyearsbook.com/demo)** — explore with sample data in an isolated in-memory sandbox (never touches a real journal) |
 | **Preview mirror (GitHub Pages)** | [estif34.github.io/fiveyearsbook](https://estif34.github.io/fiveyearsbook/) |
 | **Source repository** | [github.com/estif34/fiveyearsbook](https://github.com/estif34/fiveyearsbook) |
 

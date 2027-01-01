@@ -33,7 +33,7 @@ export function SeoManager() {
   useEffect(() => {
     const path = location.pathname;
     const onAppSubdomain = isAppSubdomain();
-    const isAppRoute = onAppSubdomain || path === '/app' || path.startsWith('/app/');
+    const isAppRoute = onAppSubdomain || path === '/app' || path.startsWith('/app/') || path === '/demo' || path.startsWith('/demo/');
 
     if (isAppRoute) {
       document.title = 'Five-Year Log — Fiveyearsbook';

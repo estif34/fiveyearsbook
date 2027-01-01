@@ -108,11 +108,13 @@ function currentRouteGroup(pathname: string): TelemetryRoute {
 }
 
 export function trackPageView(pathname: string): void {
+  if (pathname === '/demo' || pathname.startsWith('/demo/')) return; // never count demo sandbox in owner stats
   sendTelemetry('page_view', currentRouteGroup(pathname));
 }
 
 /** Fires once-per-UTC-day active_day and once-per-session app_opened when on an app route. */
 export function trackAppSessionActivity(pathname: string): void {
+  if (pathname === '/demo' || pathname.startsWith('/demo/')) return;
   if (!isTelemetryEnabled()) return;
   const local = safeStorage('local');
   const session = safeStorage('session');

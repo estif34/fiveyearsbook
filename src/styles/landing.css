@@ -1172,3 +1172,23 @@
     flex-shrink: 1;
   }
 }
+
+.hero-action-line {
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 2.6vw, 2.3rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  color: var(--accent-text);
+  margin: -10px 0 18px;
+}
+.hero-demo-link {
+  display: inline-block;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+.hero-demo-link:hover {
+  text-decoration: underline;
+}

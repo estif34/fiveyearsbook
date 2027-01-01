@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronLeft,
@@ -42,6 +42,7 @@ import { EntryEditor } from '../../components/EntryEditor';
 import { AppLink } from '../../components/AppLink';
 import { LogDatePicker } from '../../components/LogDatePicker';
 import { appTarget } from '../../lib/urls';
+import { useAppBasePath } from '../../context/AppBaseContext';
 import type { JournalEntry } from '../../lib/types';
 
 const LAYOUT_KEY = 'fyb.logLayout.v1';
@@ -72,6 +73,8 @@ export function FiveYearLogPage() {
   const [promptDismissed, setPromptDismissed] = useState(false);
   const [openDates, setOpenDates] = useState<Map<string, string | null>>(() => new Map());
   const navigate = useNavigate();
+  const locationKey = useLocation().key;
+  const appBaseOverride = useAppBasePath();
   const editorRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const quickComposerRef = useRef<HTMLDivElement>(null);
   const quickTriggerRef = useRef<HTMLButtonElement>(null);
@@ -134,6 +137,38 @@ export function FiveYearLogPage() {
 
   const viewStartYear = baseSpan.startYear + spanOffset;
   const years = [0, 1, 2, 3, 4].map((i) => viewStartYear + i);
+
+  // Keep selectedDate's year visible inside the five cards. Heatmap/calendar/search clicks often
+  // jump to a year outside the current span (e.g. 2023 while viewing 2027–2031) — shift the window
+  // in 5-year blocks so that exact date's year card is rendered immediately.
+  const targetYearForDate = yearOf(selectedDate);
+  // Runs only when selectedDate/base preset changes or router navigation occurs — NEVER when the
+  // user clicks −5/+5 years temporary span buttons (those intentionally view other windows).
+  useEffect(() => {
+    if (targetYearForDate < viewStartYear || targetYearForDate > viewStartYear + 4) {
+      setSpanOffset(Math.floor((targetYearForDate - baseSpan.startYear) / 5) * 5);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDate, targetYearForDate, baseSpan.startYear, locationKey]);
+
+  // Highlight and bring the exact year column into view whenever opened via ?date= (heatmap,
+  // calendar, search, or direct deep link). Never fires when no ?date= param is present.
+  const [flashTargetDate, setFlashTargetDate] = useState<string | null>(null);
+  useEffect(() => {
+    const p = searchParams.get('date');
+    if (!p || !isValidDateKey(p)) return;
+    setFlashTargetDate(p);
+    const scrollTimer = window.setTimeout(() => {
+      const col = document.querySelector(`.year-column[data-target-date="${p}"]`);
+      col?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    const clearTimer = window.setTimeout(() => setFlashTargetDate(null), 2400);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [searchParams, locationKey]);
+
   const monthDay = monthDayOf(selectedDate);
   const monthDayLabel = formatMonthDay(selectedDate);
   const week = getWeekInfo(selectedDate, settings.weekConvention, settings.weekStart);
@@ -249,7 +284,12 @@ export function FiveYearLogPage() {
             today={today}
             onSelectDate={(date, openEditor) => {
               if (openEditor) {
-                const t = appTarget(`?date=${date}&write=1`);
+                if (appBaseOverride) {
+                  navigate(`${appBaseOverride}?date=${date}&write=1`);
+                  return;
+                }
+                const rootHref = appTarget('').href;
+                const t = appTarget('').external ? { href: `${rootHref}?date=${date}&write=1`, external: true } : { href: `${rootHref}?date=${date}&write=1`, external: false };
                 if (t.external) window.location.href = t.href;
                 else navigate(t.href);
               } else {
@@ -261,7 +301,7 @@ export function FiveYearLogPage() {
             <ChevronRight size={20} />
           </button>
           {selectedDate !== today && (
-            <button type="button" className="btn btn-subtle btn-sm" onClick={() => setSelectedDate(today)} style={{ marginLeft: 6 }}>
+            <button type="button" className="btn btn-subtle btn-sm" onClick={() => { setSpanOffset(0); setSelectedDate(today); }} style={{ marginLeft: 6 }}>
               Today
             </button>
           )}
@@ -445,8 +485,9 @@ export function FiveYearLogPage() {
           return (
             <section
               key={year}
-              className={`year-column ${isCurrentYear ? 'is-current-year' : ''} ${isPast ? 'is-past' : ''} ${isFuture ? 'is-future' : ''}`}
+              className={`year-column ${isCurrentYear ? 'is-current-year' : ''} ${isPast ? 'is-past' : ''} ${isFuture ? 'is-future' : ''} ${flashTargetDate === targetDate ? 'is-date-flash' : ''}`}
               aria-label={`Year ${year}`}
+              data-target-date={targetDate}
             >
               <header className="year-col-head">
                 <div className="year-col-topline">

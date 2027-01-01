@@ -65,13 +65,14 @@ export function EntryEditor({
   onSaved,
   onCancel,
 }: EntryEditorProps) {
-  const { saveEntry, settings } = useJournal();
+  const { saveEntry, settings, isDemo } = useJournal();
   const { toast } = useToast();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Hydrate any unsaved draft synchronously on first render so the textarea never flashes empty
   // or races passive-effect restoration (and persist never sees transient empty initial state).
-  const [initialDraft] = useState<StoredDraft | null>(() => (!entry ? readStoredDraft(date, draftScope) : null));
+  const effectiveDraftScope = isDemo ? (draftScope ? `demo-${draftScope}` : 'demo') : draftScope;
+  const [initialDraft] = useState<StoredDraft | null>(() => (!entry ? readStoredDraft(date, effectiveDraftScope) : null));
   const [content, setContent] = useState(entry?.content ?? initialDraft?.content ?? '');
   const [mood, setMood] = useState<number | null>(entry?.mood ?? initialDraft?.mood ?? null);
   const [tags, setTags] = useState<string[]>(entry?.tags ?? (Array.isArray(initialDraft?.tags) ? initialDraft.tags : []));
@@ -95,7 +96,7 @@ export function EntryEditor({
       return;
     }
     if (entry) return;
-    const d = readStoredDraft(date, draftScope);
+    const d = readStoredDraft(date, effectiveDraftScope);
     if (d) {
       setContent(d.content);
       if (Array.isArray(d.tags)) setTags(d.tags);
@@ -104,13 +105,13 @@ export function EntryEditor({
       setHasDraft(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, entry?.id, draftScope]);
+  }, [date, entry?.id, effectiveDraftScope]);
 
   // Persist draft locally on keystrokes for new entries (and modified existing ones).
   useEffect(() => {
     const baseContent = entry?.content ?? '';
     if (!content && mood === null && tags.length === 0) {
-      try { localStorage.removeItem(draftKey(date, entry?.id, draftScope)); } catch { /* ignore */ }
+      try { localStorage.removeItem(draftKey(date, entry?.id, effectiveDraftScope)); } catch { /* ignore */ }
       return;
     }
     if (content === baseContent && !hasDraft && !entry) {
@@ -119,7 +120,7 @@ export function EntryEditor({
     const timer = window.setTimeout(() => {
       try {
         localStorage.setItem(
-          draftKey(date, entry?.id, draftScope),
+          draftKey(date, entry?.id, effectiveDraftScope),
           JSON.stringify({ content, mood, tags, promptText }),
         );
       } catch {
@@ -127,7 +128,7 @@ export function EntryEditor({
       }
     }, 220);
     return () => window.clearTimeout(timer);
-  }, [content, mood, tags, promptText, date, entry?.id, entry?.content, hasDraft, draftScope]);
+  }, [content, mood, tags, promptText, date, entry?.id, entry?.content, hasDraft, effectiveDraftScope]);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -155,7 +156,7 @@ export function EntryEditor({
 
   const clearDraft = () => {
     try {
-      localStorage.removeItem(draftKey(date, entry?.id, draftScope));
+      localStorage.removeItem(draftKey(date, entry?.id, effectiveDraftScope));
     } catch {
       // ignore
     }

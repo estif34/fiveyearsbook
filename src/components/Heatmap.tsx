@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { JournalEntry, WeekStart } from '../lib/types';
 import { buildHeatmap, type HeatmapDay } from '../lib/stats';
 import { formatFullDate, formatShortDate, getISOWeek, monthDayOf } from '../lib/date';
+import { useOpenLogDate } from '../lib/hooks';
 
 interface HeatmapProps {
   entries: JournalEntry[];
@@ -25,6 +26,7 @@ export function Heatmap({ entries, startDate, endDate, today, weekStart, metric 
     [entries, startDate, endDate, weekStart, metric, today],
   );
   const [tip, setTip] = useState<TooltipState | null>(null);
+  const openLogDate = useOpenLogDate();
 
   const dayLabels = weekStart === 'monday' ? ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'] : ['Sun', '', 'Tue', '', 'Thu', '', 'Sat'];
 
@@ -67,6 +69,7 @@ export function Heatmap({ entries, startDate, endDate, today, weekStart, metric 
                       <button
                         key={day.date}
                         type="button"
+                        data-date={day.date}
                         className={cls}
                         onMouseEnter={(e) => showTip(e, day)}
                         onMouseMove={(e) => showTip(e, day)}
@@ -74,7 +77,9 @@ export function Heatmap({ entries, startDate, endDate, today, weekStart, metric 
                         onFocus={(e) => showTip(e as unknown as React.MouseEvent, day)}
                         onBlur={() => setTip(null)}
                         onClick={() => {
-                          if (onSelectDate && clickable) onSelectDate(day.date);
+                          if (!clickable) return;
+                          if (onSelectDate) onSelectDate(day.date);
+                          else openLogDate(day.date);
                         }}
                         aria-label={`${formatFullDate(day.date)}: ${day.entries} ${day.entries === 1 ? 'entry' : 'entries'}, ${day.words} words`}
                       />
@@ -117,7 +122,7 @@ export function Heatmap({ entries, startDate, endDate, today, weekStart, metric 
           ) : (
             <span className="tooltip-muted"> · Outside selected range</span>
           )}
-          <div className="tooltip-week">ISO {`W${getISOWeek(tip.day.date).week}`}</div>
+          <div className="tooltip-week">ISO {`W${getISOWeek(tip.day.date).week}`} · click to open day</div>
         </div>
       )}
     </div>

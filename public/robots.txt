@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /app
+Disallow: /demo
 Disallow: /*?date=
 
 Sitemap: https://fiveyearsbook.com/sitemap.xml

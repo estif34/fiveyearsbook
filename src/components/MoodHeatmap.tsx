@@ -150,6 +150,7 @@ export function MoodHeatmap({ entries, startDate, endDate, today, weekStart, per
                         <button
                           key={day.date}
                           type="button"
+                          data-date={day.date}
                           className={cls}
                           style={bg ? { background: bg } : undefined}
                           onMouseEnter={(e) => showTip(e, day.date, day.inRange, day.isFuture)}

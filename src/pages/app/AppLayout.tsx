@@ -23,7 +23,8 @@ import { calculateStreaks } from '../../lib/stats';
 import { downloadBlob, formatFileTimestamp } from '../../lib/backup';
 import { getWeekInfo, todayKey } from '../../lib/date';
 import { computeBackupReminder, getLastBackupAtMs, getNonEmptyEntryCount, recordBackupCompleted } from '../../lib/backupReminder';
-import { isAppSubdomain } from '../../lib/urls';
+import { appTarget, isAppSubdomain } from '../../lib/urls';
+import { AppBaseContext } from '../../context/AppBaseContext';
 
 const ONBOARDING_KEY = 'fyb.onboarding.v1';
 
@@ -43,7 +44,7 @@ function markWelcomeNudgeDone(): void {
   }
 }
 
-export function AppLayout() {
+export function AppLayout({ demo = false }: { demo?: boolean }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -53,6 +54,9 @@ export function AppLayout() {
   const [tourOpen, setTourOpen] = React.useState(false);
   const [welcomeNudgeVisible, setWelcomeNudgeVisible] = React.useState(false);
   const [lastBackupMs, setLastBackupMs] = React.useState<number | null>(() => getLastBackupAtMs());
+  const onSubdomain = isAppSubdomain();
+  const base = demo ? '/demo' : onSubdomain ? '' : '/app';
+  const rootTo = demo ? '/demo' : onSubdomain ? '/' : '/app';
 
   React.useEffect(() => {
     const refresh = () => setLastBackupMs(getLastBackupAtMs());
@@ -69,6 +73,7 @@ export function AppLayout() {
   // - Show a small, non-blocking welcome card the first time a user opens the app (once ever).
   // - Explicit ?tour=1 links skip straight into the tour instead of showing the card.
   React.useEffect(() => {
+    if (demo) return;
     if (!ready || tourOpen) return;
     if (searchParams.get('tour') === '1') return;
     if (!hasSeenWelcomeNudge()) {
@@ -128,7 +133,7 @@ export function AppLayout() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === '/') {
         e.preventDefault();
-        navigate(`${isAppSubdomain() ? '' : '/app'}/search?focus=1`);
+        navigate(`${base}/search?focus=1`);
       } else if (e.key === '?') {
         e.preventDefault();
         setShortcutsOpen((open) => !open);
@@ -138,9 +143,7 @@ export function AppLayout() {
     return () => window.removeEventListener('keydown', onKey);
   }, [navigate]);
 
-  const onSubdomain = isAppSubdomain();
-  const base = onSubdomain ? '' : '/app';
-  const rootTo = onSubdomain ? '/' : '/app';
+
 
   const navItems = [
     { to: rootTo, end: true, label: 'Five-Year Log', short: 'Log', icon: Rows3, key: 'log' },
@@ -169,7 +172,7 @@ export function AppLayout() {
     try {
       const zipBytes = await exportZip();
       downloadBlob(zipBytes, `fiveyearsbook-${formatFileTimestamp()}.zip`, 'application/zip');
-      recordBackupCompleted();
+      if (!demo) recordBackupCompleted();
       toast('Backup downloaded as a SQLite .zip archive.', 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Backup failed', 'error');
@@ -177,6 +180,7 @@ export function AppLayout() {
   };
 
   return (
+    <AppBaseContext.Provider value={demo ? '/demo' : null}>
     <div className="app-shell">
       <aside className="app-sidebar" aria-label="Application navigation">
         <div className="sidebar-brand">
@@ -234,6 +238,18 @@ export function AppLayout() {
       </aside>
 
       <div className="app-main-col">
+        {demo && searchParams.get('clean') !== '1' && (
+          <div className="demo-banner" role="region" aria-label="Demo mode notice">
+            <div className="demo-banner-text">
+              <span className="demo-banner-pill">Demo</span>
+              <span>Sample journal in memory — try anything, nothing here touches your real entries.</span>
+            </div>
+            <div className="demo-banner-actions">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.location.reload()}>Reset demo</button>
+              <a href={appTarget().href} className="btn btn-primary btn-sm">Open real app</a>
+            </div>
+          </div>
+        )}
         <header className="app-topbar">
           <div className="topbar-left">
             <div className="topbar-mobile-brand">
@@ -247,7 +263,7 @@ export function AppLayout() {
             <div className={`save-pill ${saveState}`} title="Your journal autosaves to a local SQLite database in this browser">
               <span className="save-dot" />
               <span className="save-text-full">
-                {saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving to SQLite…' : 'Autosaving…'}
+                {demo ? (saveState === 'saved' ? 'Demo session' : 'Updating…') : saveState === 'saved' ? 'Saved locally' : saveState === 'saving' ? 'Saving to SQLite…' : 'Autosaving…'}
               </span>
               <span className="save-mobile-short" style={{ display: 'none' }}>{saveState === 'saved' ? 'Saved' : 'Saving…'}</span>
             </div>
@@ -337,5 +353,6 @@ export function AppLayout() {
         })}
       </nav>
     </div>
+    </AppBaseContext.Provider>
   );
 }

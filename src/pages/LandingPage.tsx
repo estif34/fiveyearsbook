@@ -158,6 +158,7 @@ export function LandingPage() {
                 <span className="hero-year-accent">{baseYear - 5}</span> is as far behind as{' '}
                 <span className="hero-year-accent">{baseYear + 5}</span> is ahead.
               </h1>
+              <p className="hero-action-line">Own your time.</p>
               <p className="hero-subtitle compact-sub">
                 A five-year journal in your browser. Write a line today; read it on the same date next year.
               </p>
@@ -167,6 +168,11 @@ export function LandingPage() {
                 </SmartLink>
                 <SmartLink target={appTarget('?tour=1')} className="btn btn-secondary btn-lg">
                   Take a tour
+                </SmartLink>
+              </div>
+              <div>
+                <SmartLink target={{ href: '/demo', external: false }} className="hero-demo-link">
+                  Try the interactive demo →
                 </SmartLink>
               </div>
 

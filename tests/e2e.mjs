@@ -721,6 +721,107 @@ async function run() {
     assert((await subSeo.getAttribute('meta[name="robots"]', 'content')) === 'noindex, nofollow', 'app.* subdomain pages are noindex, nofollow');
     await subSeo.close();
 
+    console.log('\n[18] Action statement, cross-year heatmap jump to exact log, and isolated /demo sandbox');
+
+    // Landing action statement and demo link
+    await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+    assert((await page.locator('.hero-action-line').textContent()).trim() === 'Own your time.', 'Hero shows action statement "Own your time."');
+    assert((await page.locator('a.hero-demo-link[href="/demo"]').count()) === 1, 'Landing hero links to interactive /demo');
+
+    // Heatmap clicks jump to Five-Year Log root with exact year visible even outside current span
+    const hmCtx = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    await hmCtx.addInitScript(() => localStorage.setItem('fyb.onboarding.v1', 'done'));
+    const hp = await hmCtx.newPage();
+    hp.on('pageerror', (e) => errors.push(String(e)));
+    const olderYear = thisYear - 2;
+    const olderDate = `${olderYear}-03-14`;
+    await hp.goto(`${BASE}/app?date=${olderDate}`, { waitUntil: 'networkidle' });
+    await hp.waitForSelector(`.year-column[data-target-date="${olderDate}"]`);
+    assert((await hp.locator(`.year-column[aria-label="Year ${olderYear}"]`).count()) === 1, 'Deep link ?date= outside current span shifts window to render that year card');
+    const writeOlderBtn = hp.locator(`.year-column[data-target-date="${olderDate}"] button:has-text("Write for ${olderYear}")`);
+    await writeOlderBtn.click();
+    await hp.locator(`.year-column[data-target-date="${olderDate}"] textarea`).fill('Cross-year memory visible directly from heatmap');
+    await hp.locator(`.year-column[data-target-date="${olderDate}"] button:has-text("Save entry")`).click();
+    await hp.waitForFunction(() => (document.querySelector('.year-col-body')?.parentElement?.textContent || '').length > 0);
+    await hp.waitForTimeout(400);
+
+    // Start on default span where olderYear card is NOT visible
+    await hp.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await hp.waitForSelector('.year-column');
+    assert((await hp.locator(`.year-column[aria-label="Year ${olderYear}"]`).count()) === 0, 'Before heatmap click older year card is outside default span');
+
+    // Calendar heatmap click
+    await hp.goto(`${BASE}/app/calendar`, { waitUntil: 'networkidle' });
+    await hp.waitForSelector('.heatmap-cell');
+    await hp.locator('button:has-text("Year")').first().click();
+    await hp.click('button[aria-label="Previous heatmap year"]');
+    await hp.click('button[aria-label="Previous heatmap year"]');
+    await hp.locator(`.heatmap-cell[data-date="${olderDate}"]`).click();
+    await hp.waitForSelector(`.year-column[data-target-date="${olderDate}"]`);
+    assert(new URL(hp.url()).pathname === '/app' && hp.url().includes(`date=${olderDate}`), 'Calendar heatmap click navigates to Five-Year Log root with exact date param');
+    assert((await hp.locator(`.year-column[data-target-date="${olderDate}"].is-date-flash`).count()) === 1, 'Target year column is highlighted after heatmap click');
+    assert((await hp.locator(`.year-column[data-target-date="${olderDate}"]`).textContent()).includes('Cross-year memory visible directly from heatmap'), 'Calendar heatmap click shows the written entry text for that exact year');
+
+    // Mood heatmap click on Insights
+    await hp.goto(`${BASE}/app/insights`, { waitUntil: 'networkidle' });
+    await hp.waitForSelector('.mood-landscape-strip');
+    const moodCard = hp.locator('.card', { has: hp.locator('h2:has-text("Mood heatmap")') });
+    await moodCard.locator('button:has-text("Year")').click();
+    await moodCard.locator('button[aria-label="Previous mood heatmap year"]').click();
+    await moodCard.locator('button[aria-label="Previous mood heatmap year"]').click();
+    await moodCard.locator(`.heatmap-cell[data-date="${olderDate}"]`).click();
+    await hp.waitForSelector(`.year-column[data-target-date="${olderDate}"]`);
+    assert(new URL(hp.url()).pathname === '/app' && hp.url().includes(`date=${olderDate}`), 'Mood heatmap click navigates to Five-Year Log root with exact date param');
+    assert((await hp.locator(`.year-column[data-target-date="${olderDate}"].is-date-flash`).count()) === 1, 'Target year column is highlighted after Mood heatmap click');
+    assert((await hp.locator(`.year-column[data-target-date="${olderDate}"]`).textContent()).includes('Cross-year memory visible directly from heatmap'), 'Mood heatmap click shows the written entry text for that exact year');
+    await hmCtx.close();
+
+    // /demo sandbox never reads or writes real journal data, settings, or vault config
+    const demoCtx = await browser.newContext({ viewport: { width: 1440, height: 960 } });
+    await demoCtx.addInitScript(() => localStorage.setItem('fyb.onboarding.v1', 'done'));
+    const dp2 = await demoCtx.newPage();
+    dp2.on('pageerror', (e) => errors.push(String(e)));
+    await dp2.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await dp2.locator('.today-quick-trigger').click();
+    await dp2.locator('.today-quick-entry textarea').fill('REAL PRIVATE JOURNAL LINE 777');
+    await dp2.locator('.today-quick-entry button:has-text("Save entry")').click();
+    await dp2.waitForFunction(() => (document.querySelector('.year-column.is-current-year')?.textContent || '').includes('REAL PRIVATE JOURNAL LINE 777'));
+    await dp2.waitForFunction(() => document.querySelector('.save-pill')?.textContent?.includes('Saved locally'), null, { timeout: 10000 });
+
+    await dp2.goto(`${BASE}/demo`, { waitUntil: 'networkidle' });
+    await dp2.waitForSelector('.demo-banner');
+    assert((await dp2.locator('.journal-title-small').textContent()).includes('Five Years of Us'), 'Demo loads rich sample journal title');
+    assert(!(await dp2.textContent('.app-content')).includes('REAL PRIVATE JOURNAL LINE 777'), 'Demo never displays the user real private entries');
+    assert((await dp2.getAttribute('meta[name="robots"]', 'content')) === 'noindex, nofollow', '/demo is marked noindex, nofollow');
+
+    await dp2.locator('.today-quick-trigger').click();
+    await dp2.locator('.today-quick-entry textarea').fill('DEMO SANDBOX NOTE 999');
+    await dp2.locator('.today-quick-entry button:has-text("Save entry")').click();
+    await dp2.waitForFunction(() => (document.querySelector('.year-column.is-current-year')?.textContent || '').includes('DEMO SANDBOX NOTE 999'));
+
+    // Sidebar navigation stays inside /demo/*
+    await dp2.click('.app-sidebar a[data-nav="calendar"]');
+    assert(new URL(dp2.url()).pathname === '/demo/calendar', 'Demo sidebar Calendar keeps /demo base path');
+    await dp2.click('.app-sidebar a[data-nav="insights"]');
+    await dp2.waitForSelector('.mood-landscape-strip');
+    assert(new URL(dp2.url()).pathname === '/demo/insights', 'Demo sidebar Insights keeps /demo base path');
+    await dp2.click('.app-sidebar a[data-nav="settings"]');
+    await dp2.waitForSelector('input[aria-label="Journal name"]');
+    await dp2.fill('input[aria-label="Journal name"]', 'Temporary Demo Title');
+    await dp2.click('.preset-option:has-text("Five years starting this year")');
+    await dp2.waitForTimeout(400);
+
+    // Back to real /app -> real entry intact, demo edits absent, real span unchanged
+    await dp2.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+    await dp2.waitForSelector('.year-column');
+    await dp2.waitForFunction(() => (document.querySelector('.app-content')?.textContent || '').includes('REAL PRIVATE JOURNAL LINE 777'), null, { timeout: 10000 });
+    const realText = await dp2.textContent('.app-content');
+    assert(realText.includes('REAL PRIVATE JOURNAL LINE 777'), 'Real journal entry survives demo play untouched');
+    assert(!realText.includes('DEMO SANDBOX NOTE 999'), 'Demo-written entry never leaks into real journal');
+    assert((await dp2.textContent('.span-bar')).includes(`${thisYear} – ${thisYear + 4}`), 'Real span preset unchanged after changing span inside demo');
+    assert(!(await dp2.locator('.journal-title-small').textContent()).includes('Temporary Demo Title'), 'Real journal title unchanged by demo title edit');
+    await demoCtx.close();
+
     assert(errors.length === 0, `Zero uncaught page errors across entire E2E run (got ${errors.length}: ${errors.join('; ')})`);
     console.log('\n✔ All E2E browser tests passed.');
   } catch (err) {

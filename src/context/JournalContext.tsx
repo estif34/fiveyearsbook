@@ -5,20 +5,22 @@ import type {
   JournalEntry,
   JournalSettings,
   SnapshotMeta,
+  StoredSnapshot,
   VaultConfig,
 } from '../lib/types';
 import { DEFAULT_JOURNAL_SETTINGS, JournalDatabase, createId, type EntryInput, type MergeSummary } from '../lib/db';
-import { buildSampleEntries, isSampleEntry } from '../lib/sampleData';
+import { buildSampleEntries, isSampleEntry, SAMPLE_SETTINGS_PATCH } from '../lib/sampleData';
+import { DemoStorageBackend } from '../lib/demoStorage';
 import { notifyFirstEntrySaved, sendTelemetry } from '../lib/telemetry';
 import {
   clearAllLocalData,
-  deleteSnapshot,
-  getSnapshot,
+  deleteSnapshot as deleteRealSnapshot,
+  getSnapshot as getRealSnapshot,
   getStorageBackend,
-  listSnapshots,
-  loadDatabaseBytes,
-  saveDatabaseBytes,
-  saveSnapshot,
+  listSnapshots as listRealSnapshots,
+  loadDatabaseBytes as loadRealDatabaseBytes,
+  saveDatabaseBytes as saveRealDatabaseBytes,
+  saveSnapshot as saveRealSnapshot,
 } from '../lib/storage';
 import {
   createBackupZip,
@@ -45,9 +47,9 @@ import {
   generateSalt,
   hashPin,
   isVaultBlob,
-  readVaultConfig,
+  readVaultConfig as readRealVaultConfig,
   verifyPin,
-  writeVaultConfig,
+  writeVaultConfig as writeRealVaultConfig,
 } from '../lib/vault';
 import { requestPersistentStorage } from '../lib/storageHealth';
 import { LockScreen } from '../components/LockScreen';
@@ -59,6 +61,7 @@ interface ImportSummary {
 }
 
 interface JournalContextValue {
+  isDemo: boolean;
   ready: boolean;
   locked: boolean;
   storageBackend: 'indexeddb' | 'memory-only';
@@ -121,7 +124,40 @@ function toProjection(entries: JournalEntry[]) {
   return { byDate, byYear };
 }
 
-export function JournalProvider({ children }: { children: React.ReactNode }) {
+export function JournalProvider({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
+  const isDemo = demo;
+  // Isolated in-memory storage for Demo mode: shadows every storage/vault-config helper inside
+  // this provider so NO code path can read or write the user's real IndexedDB, snapshots, or
+  // localStorage vault config. Non-demo providers pass straight through to the real functions.
+  const demoBackendRef = useRef<DemoStorageBackend | null>(null);
+  if (isDemo && !demoBackendRef.current) demoBackendRef.current = new DemoStorageBackend();
+
+  function loadDatabaseBytes(): Promise<Uint8Array | null> {
+    return isDemo && demoBackendRef.current ? demoBackendRef.current.loadDatabaseBytes() : loadRealDatabaseBytes();
+  }
+  function saveDatabaseBytes(bytes: Uint8Array): Promise<void> {
+    return isDemo && demoBackendRef.current ? demoBackendRef.current.saveDatabaseBytes(bytes) : saveRealDatabaseBytes(bytes);
+  }
+  function listSnapshots(): Promise<SnapshotMeta[]> {
+    return isDemo && demoBackendRef.current ? demoBackendRef.current.listSnapshots() : listRealSnapshots();
+  }
+  function saveSnapshot(snapshot: StoredSnapshot): Promise<void> {
+    return isDemo && demoBackendRef.current ? demoBackendRef.current.saveSnapshot(snapshot) : saveRealSnapshot(snapshot);
+  }
+  function getSnapshot(id: string): Promise<StoredSnapshot | null> {
+    return isDemo && demoBackendRef.current ? demoBackendRef.current.getSnapshot(id) : getRealSnapshot(id);
+  }
+  function deleteSnapshot(id: string): Promise<void> {
+    return isDemo && demoBackendRef.current ? demoBackendRef.current.deleteSnapshot(id) : deleteRealSnapshot(id);
+  }
+  function readVaultConfig(): VaultConfig {
+    return isDemo && demoBackendRef.current ? demoBackendRef.current.readVaultConfig() : readRealVaultConfig();
+  }
+  function writeVaultConfig(cfg: VaultConfig): void {
+    if (isDemo && demoBackendRef.current) demoBackendRef.current.writeVaultConfig(cfg);
+    else writeRealVaultConfig(cfg);
+  }
+
   const initialConfig = useMemo(() => readVaultConfig(), []);
 
   const dbRef = useRef<JournalDatabase | null>(null);
@@ -232,6 +268,23 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
+        if (isDemo) {
+          // Fresh RAM-only database seeded with believable sample entries every mount.
+          const cfg = readVaultConfig();
+          syncVaultConfig(cfg);
+          lockedRef.current = false;
+          setLocked(false);
+          const db = await JournalDatabase.createEmpty();
+          db.mergeEntries(buildSampleEntries(), SAMPLE_SETTINGS_PATCH);
+          if (cancelled) {
+            db.close();
+            return;
+          }
+          await attachDatabase(db);
+          await persistNow(false);
+          return;
+        }
+
         const cfg = readVaultConfig();
         syncVaultConfig(cfg);
         // Best-effort request for durable storage so browsers don't evict IndexedDB.
@@ -267,7 +320,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [attachDatabase, persistNow, syncVaultConfig]);
+  }, [attachDatabase, persistNow, syncVaultConfig, isDemo]);
 
   // Multi-tab BroadcastChannel: lives for entire provider lifetime (including while locked).
   const lockLocal = useCallback(
@@ -304,7 +357,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   const lockNow = useCallback(() => lockLocal(true), [lockLocal]);
 
   useEffect(() => {
-    if (typeof BroadcastChannel === 'undefined') return;
+    if (isDemo || typeof BroadcastChannel === 'undefined') return;
     const channel = new BroadcastChannel(CHANNEL_NAME);
     channelRef.current = channel;
     channel.onmessage = async (ev) => {
@@ -347,7 +400,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       channel.close();
       channelRef.current = null;
     };
-  }, [lockLocal, syncProjectionFromDb, syncVaultConfig]);
+  }, [lockLocal, syncProjectionFromDb, syncVaultConfig, isDemo]);
 
   // Lifecycle flush when switching away/closing tab (persistNow no-ops when locked).
   useEffect(() => {
@@ -851,7 +904,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
   // this year) to "Five years starting this year" so today's year is Year 1. Explicit choices made
   // after this run stick; sample-data demo span is intentionally left untouched.
   useEffect(() => {
-    if (!ready) return;
+    if (isDemo || !ready) return;
     try {
       const flag = 'fyb.spanDefaultMigrated.v2';
       if (localStorage.getItem(flag) === '1') return;
@@ -866,6 +919,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<JournalContextValue>(
     () => ({
+      isDemo,
       ready,
       locked,
       storageBackend,
@@ -908,6 +962,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       clearJournal,
     }),
     [
+      isDemo,
       ready,
       locked,
       storageBackend,

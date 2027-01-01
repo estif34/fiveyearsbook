@@ -11,6 +11,7 @@ import { SearchPage } from './pages/app/SearchPage';
 import { SettingsPage } from './pages/app/SettingsPage';
 import { PrintReviewPage } from './pages/app/PrintReviewPage';
 import { isAppSubdomain, MAIN_ORIGIN } from './lib/urls';
+import { JournalProvider } from './context/JournalContext';
 
 function AppRoutes() {
   return (
@@ -43,6 +44,21 @@ function AppPageRoutes() {
   );
 }
 
+function DemoRoutes() {
+  return (
+    <Route path="/demo" element={<JournalProvider demo><AppLayout demo /></JournalProvider>}>
+      <Route index element={<FiveYearLogPage />} />
+      <Route path="calendar" element={<CalendarPage />} />
+      <Route path="insights" element={<InsightsPage />} />
+      <Route path="memories" element={<MemoriesPage />} />
+      <Route path="search" element={<SearchPage />} />
+      <Route path="settings" element={<SettingsPage />} />
+      <Route path="print" element={<PrintReviewPage />} />
+      <Route path="*" element={<Navigate to="/demo" replace />} />
+    </Route>
+  );
+}
+
 function ExternalDocsRedirect({ suffix = '' }: { suffix?: string }) {
   React.useEffect(() => {
     window.location.replace(`${MAIN_ORIGIN}/docs${suffix}`);
@@ -69,6 +85,7 @@ export default function App() {
         <Route path="/docs" element={<ExternalDocsRedirect />} />
         <Route path="/docs/:slug" element={<DocsOnSubdomainRedirect />} />
         <Route path="/home" element={<LandingPage />} />
+        {DemoRoutes()}
         {AppRoutes()}
       </Routes>
     );
@@ -77,6 +94,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      {DemoRoutes()}
       <Route path="/docs" element={<DocsPage />} />
       <Route path="/docs/:slug" element={<DocsPage />} />
       {AppPageRoutes()}

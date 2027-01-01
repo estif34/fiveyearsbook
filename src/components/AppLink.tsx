@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { appTarget, docsTarget, homeTarget, type NavTarget } from '../lib/urls';
+import { docsTarget, homeTarget, type NavTarget } from '../lib/urls';
+import { useAppTarget } from '../context/AppBaseContext';
 
 export function SmartLink({
   target,
@@ -47,8 +48,9 @@ export function AppLink({
   title?: string;
   onClick?: (e: React.MouseEvent) => void;
 }) {
+  const target = useAppTarget(to);
   return (
-    <SmartLink target={appTarget(to)} className={className} style={style} title={title} onClick={onClick}>
+    <SmartLink target={target} className={className} style={style} title={title} onClick={onClick}>
       {children}
     </SmartLink>
   );

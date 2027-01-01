@@ -1,4 +1,5 @@
 import React, { useCallback, useLayoutEffect, useEffect, useRef, useState } from 'react';
+import { useAppBasePath } from '../context/AppBaseContext';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, X } from 'lucide-react';
 import { isAppSubdomain } from '../lib/urls';
@@ -69,7 +70,8 @@ export function TourOverlay({ onClose }: { onClose: () => void }) {
   const attemptsRef = useRef(0);
 
   const open = true;
-  const base = isAppSubdomain() ? '' : '/app';
+  const demoBase = useAppBasePath();
+  const base = demoBase !== null ? demoBase : isAppSubdomain() ? '' : '/app';
   const step = TOUR_STEPS[stepIndex];
 
   // Synchronous layout effect: instant scroll + measure before browser paint so spotlight & text appear together.
