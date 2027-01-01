@@ -11,6 +11,7 @@ import { ToastProvider } from './context/ToastContext';
 import { JournalProvider } from './context/JournalContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { SeoManager } from './components/SeoManager';
+import { TelemetryTracker } from './components/TelemetryTracker';
 import App from './App';
 import { getBasePath, isAppSubdomain } from './lib/urls';
 import { initPwaListeners } from './lib/installPrompt';
@@ -40,6 +41,7 @@ createRoot(rootEl).render(
           <ErrorBoundary>
           <JournalProvider>
             <SeoManager />
+            <TelemetryTracker />
             <App />
           </JournalProvider>
           </ErrorBoundary>

@@ -146,6 +146,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (!url.protocol.startsWith('http')) return;
 
+  // Never intercept first-party API calls or the private /stats dashboard — they belong to the Worker,
+  // and caching them under SHELL_URL would corrupt the offline app shell.
+  if (url.origin === self.location.origin && (url.pathname.startsWith('/api/') || url.pathname === '/stats' || url.pathname.startsWith('/stats/'))) {
+    return;
+  }
+
   // Navigation requests: network-first, falling back to cached app shell when offline.
   if (request.mode === 'navigate') {
     event.respondWith((async () => {

@@ -1,3 +1,5 @@
+import { sendTelemetry } from './telemetry';
+
 export interface BeforeInstallPromptEventLike extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
@@ -19,6 +21,7 @@ export function initPwaListeners(): void {
     notify();
   });
   window.addEventListener('appinstalled', () => {
+    sendTelemetry('pwa_installed', 'other');
     deferredPrompt = null;
     notify();
   });

@@ -238,3 +238,42 @@ Do not commit a `public/CNAME` file unless you are intentionally pointing a cust
 The manifest `theme_color` defaults to warm paper (`#f6f2ea`, not a brand accent) so initial WebAPK window chrome is neutral. At runtime `src/lib/systemBars.ts` replaces `<meta name="theme-color">` and `<meta name="color-scheme">` nodes on every light/dark switch so Android Chrome repaints the 3-button navigation bar and adjusts its button icon contrast. Colors match the app's solid bottom navigation surface (`#fcfaf5` light, `#211e1b` dark).
 
 On already-installed Android WebAPKs, the manifest `theme_color` cached inside the WebAPK wrapper updates when Chrome refreshes the WebAPK or when re-adding to Home Screen; runtime `<meta>` updates apply immediately to in-app theme switches.
+
+## Anonymous usage analytics (Cloudflare D1)
+
+The repository includes first-party anonymous usage counters in `src/worker.ts` (backed by a Cloudflare **D1** database named `STATS_DB`). No third-party analytics script is loaded, and there are no cookies. By default — until both the D1 binding and password secret exist — nothing breaks: `/api/t` returns 503 (ignored silently by the browser) and `/stats` returns 404.
+
+One-time setup (~2 minutes in the Cloudflare dashboard, no CLI required):
+
+1. **Create the D1 database:**
+   - Open **Cloudflare Dashboard → Storage & Databases → D1 → Create database**.
+   - Name it `fiveyearsbook-stats` (or any name you prefer) and create it.
+   - Copy its **Database ID** (a UUID on the database details page).
+2. **Bind it to the Worker as `STATS_DB`:**
+   - Add a `d1_databases` entry to `wrangler.jsonc` (recommended for Git-connected Workers Builds, since config-based bindings are applied deterministically on every deploy):
+
+     ```jsonc
+     "d1_databases": [
+       {
+         "binding": "STATS_DB",
+         "database_name": "fiveyearsbook-stats",
+         "database_id": "PASTE-YOUR-DATABASE-ID-HERE"
+       }
+     ]
+     ```
+
+   - Commit and push (or let Cloudflare redeploy). The Worker creates the `telemetry_events` table and indexes **automatically on first use** — you do not need to run any SQL.
+3. **Set the dashboard password secret:**
+   - In the Worker page go to **Settings → Variables and Secrets → Add**.
+   - Name: `STATS_PASSWORD`, Type: **Secret**, Value: a strong random password (at least 6 characters; 20+ recommended).
+   - Save and redeploy the Worker if prompted.
+4. **View your numbers:**
+   - Open `https://app.fiveyearsbook.com/stats` (or `https://fiveyearsbook.com/stats`) in a browser.
+   - When prompted for Basic Auth, username = `admin`, password = your `STATS_PASSWORD` value.
+   - The dashboard shows active devices, new devices, page views, app opens, first-entry saves (with a first-entry/active ratio), backups exported, vaults enabled, daily trends, and breakdowns by event, screen, and country, with **7 / 30 / 90 day** windows. JSON is available at `/api/stats?days=30` using the same credentials.
+
+Notes:
+
+- **How "users" are counted:** there is no sign-in, so a user means a browser/installation identified by an anonymous localStorage UUID (`vid`), deduplicated per day with `COUNT(DISTINCT vid)`. `first_entry` counts browsers that saved their first non-sample journal entry.
+- **No entry data leaves the browser.** Only allowlisted event names and coarse route groups are accepted (`src/lib/telemetrySchema.ts`). IP addresses are never written to D1; only a 2-letter country code is stored.
+- **Opt-out & self-hosting:** users can turn reporting off in **Settings → Anonymous usage counts**, via browser **Do Not Track**, or at build time with `VITE_TELEMETRY=off`. Full details are documented in [Privacy & security](./06-privacy-and-security.md#anonymous-usage-counts-how-the-owner-measures-usage).

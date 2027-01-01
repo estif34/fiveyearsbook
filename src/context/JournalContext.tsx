@@ -9,6 +9,7 @@ import type {
 } from '../lib/types';
 import { DEFAULT_JOURNAL_SETTINGS, JournalDatabase, createId, type EntryInput, type MergeSummary } from '../lib/db';
 import { buildSampleEntries, isSampleEntry } from '../lib/sampleData';
+import { notifyFirstEntrySaved, sendTelemetry } from '../lib/telemetry';
 import {
   clearAllLocalData,
   deleteSnapshot,
@@ -531,6 +532,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       const check = await loadDatabaseBytes();
       if (!check || !isVaultBlob(check)) throw new Error('Encrypted vault could not be verified in storage.');
       await decryptBlobWithKey(check, key);
+      sendTelemetry('vault_enabled', 'settings');
       lastActivityRef.current = Date.now();
     },
     [createLocalSnapshot, rekeySnapshots, syncVaultConfig],
@@ -679,6 +681,7 @@ export function JournalProvider({ children }: { children: React.ReactNode }) {
       const db = dbRef.current;
       if (!db || lockedRef.current) throw new Error('Journal is locked or still loading.');
       const saved = db.saveEntry(input);
+      if (saved && !isSampleEntry(saved)) notifyFirstEntrySaved();
       syncProjectionFromDb();
       schedulePersist();
       return saved;
