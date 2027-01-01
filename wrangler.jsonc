@@ -8,6 +8,14 @@
   "name": "fiveyearsbook",
   "compatibility_date": "2026-12-17",
   "main": "./src/worker.ts",
+  // First-party anonymous usage counter storage (no cookies, no entry data).
+  "d1_databases": [
+    {
+      "binding": "STATS_DB",
+      "database_name": "fiveyearsbook-stats",
+      "database_id": "7cafdb2e-62ce-4629-8dc0-9b35d5fcd3a9"
+    }
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
