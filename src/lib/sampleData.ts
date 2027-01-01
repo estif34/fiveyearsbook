@@ -139,7 +139,11 @@ function sampleStoryForYear(year: number, currentYear: number): string {
 }
 
 function makeEntry(date: string, content: string, mood: number | null, tags: string[], now: Date, future = false): JournalEntry {
-  const ts = future ? now.toISOString() : `${date}T20:${String(Math.floor(Math.random() * 50) + 10).padStart(2, '0')}:00.000Z`;
+  const ts = future
+    ? now.toISOString()
+    : date === toDateKey(now)
+      ? new Date(now.getTime() - (2 + (Math.floor(Math.random() * 8) * 3600_000 / 4))).toISOString()
+      : `${date}T20:${String(Math.floor(Math.random() * 50) + 10).padStart(2, '0')}:00.000Z`;
   const prompt = getPromptForDate(date);
   return {
     id: `${SAMPLE_ID_PREFIX}${date}-${Math.floor(Math.random() * 1e9).toString(36)}`,
