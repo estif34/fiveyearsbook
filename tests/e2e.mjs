@@ -682,7 +682,7 @@ async function run() {
     const rawLanding = await (await fetch(`${BASE}/`)).text();
     assert(rawLanding.includes('Five-Year Journal') && rawLanding.includes('Diary'), 'Landing <title> contains Five-Year Journal and Diary keywords');
     assert(rawLanding.includes('rel="canonical" href="https://fiveyearsbook.com/"'), 'Landing static HTML has canonical URL to production domain');
-    assert(rawLanding.includes('og-image.png') && rawLanding.includes('application/ld+json'), 'Landing static HTML includes og:image and JSON-LD structured data');
+    assert(rawLanding.includes('og-image-v2.png') && rawLanding.includes('application/ld+json'), 'Landing static HTML includes versioned og:image and JSON-LD structured data');
     const rootMatch = rawLanding.match(/<div id="root">([\s\S]*?)<\/div>\s*<script>/);
     const rootText = (rootMatch ? rootMatch[1] : '').replace(/<[^>]+>/g, ' ');
     assert(rootText.split(/\s+/).filter(Boolean).length > 150 && rawLanding.includes('is as far behind as'), 'Raw static HTML contains prerendered landing copy before JavaScript runs');
@@ -690,8 +690,10 @@ async function run() {
     const rawDoc = await (await fetch(`${BASE}/docs/05-backups-and-data.html`)).text();
     assert(rawDoc.includes('canonical" href="https://fiveyearsbook.com/docs/05-backups-and-data"') && rawDoc.includes('sqlite3'), 'Static docs page HTML includes chapter content and canonical URL');
 
-    const ogRes = await page.request.get(`${BASE}/og-image.png`);
-    assert(ogRes.ok() && (ogRes.headers()['content-type'] || '').includes('image/png'), 'og-image.png social share image is served');
+    const ogRes = await page.request.get(`${BASE}/og-image-v2.png`);
+    assert(ogRes.ok() && (ogRes.headers()['content-type'] || '').includes('image/png'), 'og-image-v2.png social share image is served');
+    const ogLegacyRes = await page.request.get(`${BASE}/og-image.png`);
+    assert(ogLegacyRes.ok() && (ogLegacyRes.headers()['content-type'] || '').includes('image/png'), 'Legacy og-image.png also serves refreshed image');
 
     const smXml = await (await fetch(`${BASE}/sitemap.xml`)).text();
     assert((smXml.match(/\/docs\//g) || []).length >= 9, 'sitemap.xml lists all 9 docs chapter URLs');
