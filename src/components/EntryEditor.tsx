@@ -32,6 +32,27 @@ function draftKey(date: string, entryId?: string, scope?: string) {
   return `fyb.draft.${entryId || 'new-' + date}${scope ? ':' + scope : ''}`;
 }
 
+interface StoredDraft {
+  content: string;
+  tags?: string[];
+  mood?: number;
+  promptText?: string;
+}
+
+function readStoredDraft(date: string, scope?: string): StoredDraft | null {
+  try {
+    const saved = localStorage.getItem(draftKey(date, undefined, scope));
+    if (!saved) return null;
+    const parsed = JSON.parse(saved) as Partial<StoredDraft>;
+    if (parsed && typeof parsed.content === 'string' && parsed.content) {
+      return parsed as StoredDraft;
+    }
+  } catch {
+    // ignore storage/JSON errors
+  }
+  return null;
+}
+
 export function EntryEditor({
   date,
   entry,
@@ -48,12 +69,16 @@ export function EntryEditor({
   const { toast } = useToast();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const [content, setContent] = useState(entry?.content ?? '');
-  const [mood, setMood] = useState<number | null>(entry?.mood ?? null);
-  const [tags, setTags] = useState<string[]>(entry?.tags ?? []);
+  // Hydrate any unsaved draft synchronously on first render so the textarea never flashes empty
+  // or races passive-effect restoration (and persist never sees transient empty initial state).
+  const [initialDraft] = useState<StoredDraft | null>(() => (!entry ? readStoredDraft(date, draftScope) : null));
+  const [content, setContent] = useState(entry?.content ?? initialDraft?.content ?? '');
+  const [mood, setMood] = useState<number | null>(entry?.mood ?? initialDraft?.mood ?? null);
+  const [tags, setTags] = useState<string[]>(entry?.tags ?? (Array.isArray(initialDraft?.tags) ? initialDraft.tags : []));
   const [tagDraft, setTagDraft] = useState('');
-  const [promptText, setPromptText] = useState<string | null>(entry?.promptText ?? initialPromptText ?? null);
-  const [hasDraft, setHasDraft] = useState(false);
+  const [promptText, setPromptText] = useState<string | null>(entry?.promptText ?? initialDraft?.promptText ?? initialPromptText ?? null);
+  const [hasDraft, setHasDraft] = useState(Boolean(initialDraft));
+  const firstDraftRenderRef = useRef(true);
 
   // Update attached prompt if parent changes initialPromptText after editor is already mounted
   // (e.g. clicking "Answer question" while today's editor is already open).
@@ -63,23 +88,20 @@ export function EntryEditor({
     }
   }, [initialPromptText, promptNonce, entry]);
 
-  // Restore unsaved local draft if present.
+  // Handle rare case where date/entry changes on the same mounted instance after initial mount.
   useEffect(() => {
+    if (firstDraftRenderRef.current) {
+      firstDraftRenderRef.current = false;
+      return;
+    }
     if (entry) return;
-    try {
-      const saved = localStorage.getItem(draftKey(date, undefined, draftScope));
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.content && typeof parsed.content === 'string') {
-          setContent(parsed.content);
-          if (Array.isArray(parsed.tags)) setTags(parsed.tags);
-          if (parsed.mood) setMood(parsed.mood);
-          if (parsed.promptText) setPromptText(parsed.promptText);
-          setHasDraft(true);
-        }
-      }
-    } catch {
-      // ignore
+    const d = readStoredDraft(date, draftScope);
+    if (d) {
+      setContent(d.content);
+      if (Array.isArray(d.tags)) setTags(d.tags);
+      if (d.mood) setMood(d.mood);
+      if (d.promptText) setPromptText(d.promptText);
+      setHasDraft(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, entry?.id, draftScope]);
