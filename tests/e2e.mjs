@@ -158,7 +158,7 @@ async function run() {
     await page.click('.preset-option:has-text("Past 5 years including this year")');
     await waitForSavedLocally(page);
 
-    console.log('\n[3b] Default starting-this-year span, top quick entry, and newest-on-top');
+    console.log('\n[3b] Default span, one-click Today button, newest-on-top, and Mood heatmap');
     const spanCtx = await browser.newContext({ viewport: { width: 1440, height: 960 } });
     const ep = await spanCtx.newPage();
     ep.on('pageerror', (e) => errors.push(String(e)));
@@ -166,23 +166,33 @@ async function run() {
     await ep.waitForSelector('.year-column');
     assert((await ep.textContent('.span-bar')).includes(`${thisYear} – ${thisYear + 4}`), 'Fresh install defaults to starting-this-year span (Y – Y+4)');
     assert((await ep.locator('.year-column').first().getAttribute('aria-label')) === `Year ${thisYear}`, 'Current year is the first year card (Year 1)');
-    assert(await ep.locator('.today-quick-entry').isVisible(), 'Top Today quick-entry section renders above year cards');
+    assert(await ep.locator('.today-quick-trigger').isVisible(), 'Top Today section is a single compact button by default');
+    assert((await ep.locator('.today-quick-entry textarea').count()) === 0, 'No textarea takes space before clicking the Today button');
     const qBox = await ep.locator('.today-quick-entry').boundingBox();
     const firstColBox = await ep.locator('.year-column').first().boundingBox();
-    assert(qBox && firstColBox && qBox.y < firstColBox.y, 'Quick-entry box sits above all year cards on screen');
+    assert(qBox && firstColBox && qBox.y < firstColBox.y && qBox.height < 80, 'Today button sits above all year cards and stays slim');
+
+    // One click -> editor opens and textarea is focused immediately
+    await ep.locator('.today-quick-trigger').click();
+    await ep.waitForSelector('.today-quick-entry textarea');
+    assert(await ep.evaluate(() => document.activeElement?.tagName === 'TEXTAREA'), 'One click focuses the textarea immediately');
 
     const quickTa = ep.locator('.today-quick-entry textarea');
     await quickTa.fill('First thought of the morning');
     await ep.locator('.today-quick-entry button:has-text("Save entry")').click();
     await ep.waitForFunction(() => (document.querySelector('.year-column.is-current-year')?.textContent || '').includes('First thought of the morning'), null, { timeout: 10000 });
-    assert(await quickTa.inputValue() === '', 'Quick-entry box clears after saving so the next note starts clean');
+    assert((await ep.locator('.today-quick-entry textarea').count()) === 0, 'After saving, Today editor folds back into the single button');
 
-    await quickTa.fill('Second thought later in the day');
+    // Second note with a mood logged
+    await ep.locator('.today-quick-trigger').click();
+    await ep.locator('.today-quick-entry textarea').fill('Second thought later in the day');
+    await ep.locator('.today-quick-entry button[aria-label="Mood: Bright"]').click();
     await ep.locator('.today-quick-entry button:has-text("Save entry")').click();
     await ep.waitForFunction(() => (document.querySelector('.year-column.is-current-year')?.textContent || '').includes('Second thought later in the day'), null, { timeout: 10000 });
     const cardTexts = await ep.locator('.year-column.is-current-year .entry-card').allTextContents();
     assert(cardTexts[0]?.includes('Second thought later in the day') && cardTexts[1]?.includes('First thought of the morning'), 'Newest entry for today renders above earlier entries of the day');
 
+    // Inline Add another memory opens above cards and does not auto-show on load
     await ep.locator('.year-column.is-current-year button:has-text("Add another memory")').click();
     await ep.waitForSelector('.year-column.is-current-year .entry-editor textarea');
     const bodyOrder = await ep.locator('.year-column.is-current-year .year-col-body').evaluate((body) => {
@@ -193,6 +203,14 @@ async function run() {
     });
     assert(bodyOrder === 1, 'Clicking Add another memory opens the editor above existing entries');
     await ep.locator('.year-column.is-current-year .entry-editor button:has-text("Cancel")').click();
+
+    // Mood heatmap on Insights
+    await ep.click('.app-sidebar a[data-nav="insights"]');
+    await ep.waitForSelector('.mood-landscape-strip');
+    assert((await ep.locator('.mood-cell-colored').count()) >= 1, 'Mood heatmap renders mood-colored cells for mood-logged days');
+    assert((await ep.locator('.mood-legend-swatch').count()) >= 7, 'Mood heatmap legend shows mood colors and neutral states');
+    assert((await ep.locator('.mood-landscape-strip').textContent()).includes('Bright'), 'Mood heatmap summary shows average mood label');
+    await ep.locator('button:has-text("12 months")').nth(1).click();
     await spanCtx.close();
 
     console.log('\n[4] Light & dark mode persistence');
@@ -501,6 +519,7 @@ async function run() {
     await sp.waitForSelector('.year-column', { timeout: 20000 });
     const nudgeGo = sp.locator('.welcome-nudge button:has-text("Start writing")');
     if (await nudgeGo.count()) await nudgeGo.click();
+    if ((await sp.locator('.today-quick-entry textarea').count()) === 0) await sp.locator('.today-quick-trigger').click();
     const ta = sp.locator('.today-quick-entry textarea').first();
     await ta.fill('Secret vault phrase: moonlight orchard 987');
     await sp.locator('.today-quick-entry button:has-text("Save entry")').click();
@@ -616,11 +635,14 @@ async function run() {
     await dp.waitForSelector('.year-column', { timeout: 20000 });
     const dn = dp.locator('.welcome-nudge button:has-text("Start writing")');
     if (await dn.count()) await dn.click();
+    await dp.locator('.today-quick-trigger').click();
     const draftEditor = dp.locator('.today-quick-entry textarea').first();
     await draftEditor.fill('Unsaved draft must survive accidental reload before clicking Save');
     await dp.waitForTimeout(500); // allow localStorage draft write (220ms debounce)
     await dp.reload({ waitUntil: 'networkidle' });
-    await dp.waitForSelector('.today-quick-entry textarea', { timeout: 15000 });
+    await dp.waitForSelector('.today-quick-trigger', { timeout: 15000 });
+    await dp.locator('.today-quick-trigger').click();
+    await dp.waitForSelector('.today-quick-entry textarea');
     const restoredVal = await dp.locator('.today-quick-entry textarea').first().inputValue();
     assert(restoredVal.includes('Unsaved draft must survive accidental reload'), 'Unsaved editor draft recovers automatically after page reload without Save');
     await draftCtx.close();

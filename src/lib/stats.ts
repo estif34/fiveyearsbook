@@ -227,6 +227,100 @@ export function computeMoodDistribution(entries: JournalEntry[]): { mood: number
   return out;
 }
 
+export interface MoodDaySummary {
+  date: string;
+  /** Rounded average mood 1..5 for days with at least one mood logged, otherwise null. */
+  level: number | null;
+  avgMood: number | null;
+  moodCount: number;
+  entryCount: number;
+}
+
+export interface MoodLandscapeStats {
+  byDate: Map<string, MoodDaySummary>;
+  avgMood: number | null;
+  ratedEntries: number;
+  prevAvgMood: number | null;
+  delta: number | null;
+  okayOrBetterPct: number | null;
+  daysWithMood: number;
+}
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+/**
+ * Per-day and window mood aggregates for the Mood heatmap.
+ * Never includes future entries outside [startDate, endDate] in window averages.
+ */
+export function computeMoodLandscape(
+  entries: JournalEntry[],
+  startDate: string,
+  endDate: string,
+  prevStartDate: string,
+  prevEndDate: string,
+): MoodLandscapeStats {
+  const dayEntries = new Map<string, JournalEntry[]>();
+  let curSum = 0;
+  let curRated = 0;
+  let curOkayPlus = 0;
+  let prevSum = 0;
+  let prevRated = 0;
+  const daysWithMoodSet = new Set<string>();
+
+  for (const e of entries) {
+    if (!e.content.trim()) continue;
+    const mood = e.mood !== null && e.mood >= 1 && e.mood <= 5 ? e.mood : null;
+
+    if (e.date >= startDate && e.date <= endDate) {
+      const list = dayEntries.get(e.date) || [];
+      list.push(e);
+      dayEntries.set(e.date, list);
+      if (mood !== null) {
+        curSum += mood;
+        curRated += 1;
+        if (mood >= 3) curOkayPlus += 1;
+        daysWithMoodSet.add(e.date);
+      }
+    } else if (e.date >= prevStartDate && e.date <= prevEndDate) {
+      if (mood !== null) {
+        prevSum += mood;
+        prevRated += 1;
+      }
+    }
+  }
+
+  const byDate = new Map<string, MoodDaySummary>();
+  for (const [date, list] of dayEntries) {
+    let mSum = 0;
+    let mCount = 0;
+    for (const e of list) {
+      if (e.mood !== null && e.mood >= 1 && e.mood <= 5) {
+        mSum += e.mood;
+        mCount += 1;
+      }
+    }
+    const avg = mCount > 0 ? mSum / mCount : null;
+    const level = avg !== null ? Math.max(1, Math.min(5, Math.round(avg))) : null;
+    byDate.set(date, { date, level, avgMood: avg !== null ? round2(avg) : null, moodCount: mCount, entryCount: list.length });
+  }
+
+  const avgMood = curRated > 0 ? round2(curSum / curRated) : null;
+  const prevAvgMood = prevRated > 0 ? round2(prevSum / prevRated) : null;
+  const delta = avgMood !== null && prevAvgMood !== null ? round2(avgMood - prevAvgMood) : null;
+
+  return {
+    byDate,
+    avgMood,
+    ratedEntries: curRated,
+    prevAvgMood,
+    delta,
+    okayOrBetterPct: curRated > 0 ? Math.round((curOkayPlus / curRated) * 100) : null,
+    daysWithMood: daysWithMoodSet.size,
+  };
+}
+
 export function computeWeekdayRhythm(entries: JournalEntry[]): { day: number; label: string; count: number }[] {
   const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const counts = [0, 0, 0, 0, 0, 0, 0];

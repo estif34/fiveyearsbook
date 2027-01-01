@@ -109,3 +109,15 @@ Not part of streaks, but part of Settings and the top bar: `computeBackupReminde
 ## Print / Save as PDF
 
 `/app/print` (`/print` on an app subdomain) renders clean book pages via `PrintReviewPage.tsx` for **one year**, **five-year span**, or **all years**, with date, weekday, week badge, prompt, mood, and tags. `@media print` styles hide all app navigation and chrome so browser *Print → Save as PDF* produces clean pages.
+
+## Mood heatmap
+
+Directly below the **Consistency heatmap** sits a **Mood heatmap** designed for the emotional big picture rather than writing volume:
+
+- **What each square means:** days are colored by their average logged mood using the five mood colors (**Heavy → Low → Okay → Good → Bright**). If a day has multiple mood-rated entries, the average is rounded to the nearest mood level. Unwritten days stay as plain empty squares; days where you **wrote without choosing a mood dot** show a small neutral dot so "no mood logged" is never confused with "no entry written."
+- **Ranges:** switch between **6 months** (default), **12 months**, and **Year** (with year arrows for the Year view).
+- **Big-picture summary strip:** above the grid, three numbers summarize the period:
+  1. **Average mood in this period** (label + numeric value across mood-rated entries).
+  2. **Compared with previous period** (change vs. the immediately preceding equal-length window — *Higher by X*, *Lower by X*, or *Same as before*).
+  3. **Okay or better days** (percentage of mood-rated entries with mood ≥ 3, plus how many days had a mood logged).
+- **Tooltips & navigation:** hovering shows date, mood (or unrated note), and ISO week. Clicking any in-range day opens that exact date in the Five-Year Log. Pure aggregation lives in `computeMoodLandscape()` (`src/lib/stats.ts`) and is unit-tested in `tests/moodLandscape.test.ts`.

@@ -45,7 +45,6 @@ import { appTarget } from '../../lib/urls';
 import type { JournalEntry } from '../../lib/types';
 
 const LAYOUT_KEY = 'fyb.logLayout.v1';
-const QUICK_COLLAPSE_KEY = 'fyb.quickComposerCollapsed.v1';
 
 export function FiveYearLogPage() {
   const { entries, settings, getEntriesForDate } = useJournal();
@@ -71,14 +70,12 @@ export function FiveYearLogPage() {
     return 'stack';
   });
   const [promptDismissed, setPromptDismissed] = useState(false);
-  const [dismissedAutoDates, setDismissedAutoDates] = useState<Set<string>>(() => new Set());
   const [openDates, setOpenDates] = useState<Map<string, string | null>>(() => new Map());
   const navigate = useNavigate();
   const editorRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const quickComposerRef = useRef<HTMLDivElement>(null);
-  const [quickCollapsed, setQuickCollapsed] = useState<boolean>(() => {
-    try { return localStorage.getItem(QUICK_COLLAPSE_KEY) === '1'; } catch { return false; }
-  });
+  const quickTriggerRef = useRef<HTMLButtonElement>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [quickEpoch, setQuickEpoch] = useState(0);
   const [quickPromptText, setQuickPromptText] = useState<string | null>(null);
   const [quickPromptNonce, setQuickPromptNonce] = useState(0);
@@ -159,20 +156,25 @@ export function FiveYearLogPage() {
     try { localStorage.setItem(LAYOUT_KEY, next); } catch { /* ignore */ }
   };
 
-  const toggleQuickCollapsed = (next: boolean) => {
-    setQuickCollapsed(next);
-    try { localStorage.setItem(QUICK_COLLAPSE_KEY, next ? '1' : '0'); } catch { /* ignore */ }
+  const openQuickComposer = () => {
+    // One click opens today's top editor and closes today's inline editor so only one is active.
+    closeEditorFor(today);
+    setQuickOpen(true);
+  };
+
+  const closeQuickComposer = () => {
+    setQuickOpen(false);
+    setQuickPromptText(null);
+    window.setTimeout(() => quickTriggerRef.current?.focus({ preventScroll: true }), 20);
   };
 
   const handleQuickSaved = () => {
     setQuickPromptText(null);
     setQuickEpoch((n) => n + 1);
+    setQuickOpen(false);
     setQuickSavedTick(true);
     window.setTimeout(() => setQuickSavedTick(false), 3200);
-    window.setTimeout(() => {
-      const ta = quickComposerRef.current?.querySelector('textarea');
-      ta?.focus({ preventScroll: true });
-    }, 40);
+    window.setTimeout(() => quickTriggerRef.current?.focus({ preventScroll: true }), 20);
   };
 
   const openEditorFor = (dateKey: string, withPrompt: boolean) => {
@@ -324,12 +326,8 @@ export function FiveYearLogPage() {
               onClick={() => {
                 // Always take the user straight to TODAY's entry with today's question attached.
                 setSpanOffset(0);
-                setDismissedAutoDates((prev) => {
-                  if (!prev.has(today)) return prev;
-                  const next = new Set(prev);
-                  next.delete(today);
-                  return next;
-                });
+                setQuickOpen(false);
+                setQuickPromptText(null);
                 if (selectedDate !== today) {
                   setSelectedDate(today);
                 }
@@ -359,62 +357,81 @@ export function FiveYearLogPage() {
       )}
 
       {selectedDate === today && (
-        <section className="today-quick-entry" aria-labelledby="today-quick-heading" ref={quickComposerRef}>
-          <div className="today-quick-head">
-            <div className="today-quick-title-wrap">
-              <span className="today-quick-icon"><PenLine size={15} /></span>
-              <div>
-                <div className="today-quick-title" id="today-quick-heading">
-                  {'Today'}
-                  <span className="today-quick-date">{formatFullDate(selectedDate)}</span>
+        <section className={`today-quick-entry ${quickOpen ? 'is-open' : 'is-collapsed'}`} aria-labelledby="today-quick-heading" ref={quickComposerRef}>
+          {!quickOpen ? (
+            <button
+              ref={quickTriggerRef}
+              type="button"
+              className="today-quick-trigger"
+              onClick={openQuickComposer}
+              aria-expanded={false}
+            >
+              <span className="today-quick-trigger-left">
+                <span className="today-quick-icon"><PenLine size={15} /></span>
+                <span className="today-quick-trigger-text">
+                  <span className="today-quick-trigger-title" id="today-quick-heading">Write for today</span>
+                  <span className="today-quick-trigger-sub">{formatFullDate(today)}</span>
+                </span>
+              </span>
+              <span className="today-quick-trigger-right">
+                {quickSavedTick && <span className="today-quick-saved" role="status">Added to the top</span>}
+                <span className="today-quick-cta">Start writing</span>
+                <ChevronDown size={16} />
+              </span>
+            </button>
+          ) : (
+            <>
+              <div className="today-quick-head">
+                <div className="today-quick-title-wrap">
+                  <span className="today-quick-icon"><PenLine size={15} /></span>
+                  <div>
+                    <div className="today-quick-title" id="today-quick-heading">
+                      Today
+                      <span className="today-quick-date">{formatFullDate(today)}</span>
+                    </div>
+                  </div>
                 </div>
-                <div className="today-quick-sub">Write straight for today — new notes appear at the top of today below.</div>
+                <div className="today-quick-actions">
+                  {settings.promptMode !== 'off' && prompt && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => {
+                        setQuickPromptText(prompt.text);
+                        setQuickPromptNonce((n) => n + 1);
+                      }}
+                      title="Attach today's daily question to this entry"
+                    >
+                      <Sparkles size={13} /> Use question
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={closeQuickComposer}
+                    aria-label="Fold quick entry"
+                    title="Fold back to button (Esc) — unsaved draft stays on this device"
+                  >
+                    <ChevronUp size={17} />
+                  </button>
+                </div>
               </div>
-            </div>
-            <div className="today-quick-actions">
-              {quickSavedTick && <span className="today-quick-saved" role="status">Added to the top</span>}
-              {settings.promptMode !== 'off' && prompt && !quickCollapsed && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => {
-                    setQuickPromptText(prompt.text);
-                    setQuickPromptNonce((n) => n + 1);
-                  }}
-                  title="Attach this date's daily question to the quick entry"
-                >
-                  <Sparkles size={13} /> Use question
-                </button>
-              )}
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => toggleQuickCollapsed(!quickCollapsed)}
-                aria-label={quickCollapsed ? 'Expand quick entry' : 'Collapse quick entry'}
-                aria-expanded={!quickCollapsed}
-                title={quickCollapsed ? 'Show quick entry' : 'Hide quick entry'}
-              >
-                {quickCollapsed ? <ChevronDown size={17} /> : <ChevronUp size={17} />}
-              </button>
-            </div>
-          </div>
-          {!quickCollapsed && (
-            <EntryEditor
-              key={`quick-${selectedDate}-${quickEpoch}`}
-              date={selectedDate}
-              compact
-              draftScope="quick-top"
-            hideDateLine
-              autoFocus={false}
-              initialPromptText={quickPromptText}
-              promptNonce={quickPromptNonce}
-              onSaved={handleQuickSaved}
-            />
+              <EntryEditor
+                key={`quick-${today}-${quickEpoch}`}
+                date={today}
+                compact
+                draftScope="quick-top"
+                hideDateLine
+                autoFocus
+                initialPromptText={quickPromptText}
+                promptNonce={quickPromptNonce}
+                onSaved={handleQuickSaved}
+                onCancel={closeQuickComposer}
+              />
+            </>
           )}
         </section>
       )}
-
-      
       <div className={layout === 'columns' ? 'log-grid' : 'log-stack'}>
         {years.map((year, idx) => {
           const targetDate = makeDateKey(year, monthDay);
@@ -423,8 +440,7 @@ export function FiveYearLogPage() {
           const isPast = year < thisYear;
           const isFuture = year > thisYear;
           const isExplicitOpen = openDates.has(targetDate);
-          const autoOpenToday = isCurrentYear && selectedDate === today && targetDate === today && columnEntries.length === 0 && !dismissedAutoDates.has(targetDate) && quickCollapsed;
-          const showEditor = isExplicitOpen || autoOpenToday;
+          const showEditor = isExplicitOpen;
 
           return (
             <section
@@ -466,14 +482,13 @@ export function FiveYearLogPage() {
                     <EntryEditor
                       date={targetDate}
                       compact={layout === 'columns'}
-                      autoFocus={isExplicitOpen || autoOpenToday}
+                      autoFocus={isExplicitOpen}
                       initialPromptText={openDates.get(targetDate) ?? null}
                       onSaved={() => {
                         if (isExplicitOpen) closeEditorFor(targetDate);
                       }}
                       onCancel={() => {
                         closeEditorFor(targetDate);
-                        setDismissedAutoDates((prev) => new Set(prev).add(targetDate));
                       }}
                     />
                   </div>

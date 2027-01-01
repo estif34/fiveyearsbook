@@ -3,6 +3,8 @@ import { BookOpen, ChevronLeft, ChevronRight, Flame, Sparkles, Trophy } from 'lu
 import { useJournal } from '../../context/JournalContext';
 import { useToast } from '../../context/ToastContext';
 import { Heatmap } from '../../components/Heatmap';
+import { MoodHeatmap } from '../../components/MoodHeatmap';
+import { useOpenLogDate } from '../../lib/hooks';
 import { AppLink } from '../../components/AppLink';
 import { MOODS } from '../../components/EntryEditor';
 import {
@@ -34,6 +36,9 @@ export function InsightsPage() {
 
   const [heatYear, setHeatYear] = useState(thisYear);
   const [heatRangeMode, setHeatRangeMode] = useState<'year' | '6m' | '12m'>('year');
+  const [moodRangeMode, setMoodRangeMode] = useState<'year' | '6m' | '12m'>('6m');
+  const [moodYear, setMoodYear] = useState(thisYear);
+  const openLogDate = useOpenLogDate();
   const [yearScope, setYearScope] = useState<'span' | 'all'>('span');
 
   const streaks = useMemo(() => calculateStreaks(entries, today), [entries, today]);
@@ -68,6 +73,12 @@ export function InsightsPage() {
   const heatRange = heatRangeMode === 'year'
     ? { start: `${heatYear}-01-01`, end: `${heatYear}-12-31` }
     : heatRangeMode === '6m'
+      ? { start: addDays(today, -181), end: today }
+      : { start: addDays(today, -364), end: today };
+
+  const moodRange = moodRangeMode === 'year'
+    ? { start: `${moodYear}-01-01`, end: `${moodYear}-12-31` }
+    : moodRangeMode === '6m'
       ? { start: addDays(today, -181), end: today }
       : { start: addDays(today, -364), end: today };
 
@@ -307,6 +318,40 @@ export function InsightsPage() {
         <OpenDateHeatmap entries={entries} range={heatRange} today={today} settings={settings} />
       </div>
 
+      <div className="card card-pad" style={{ marginBottom: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
+          <div>
+            <h2 className="section-card-title">Mood heatmap</h2>
+            <p className="section-card-sub" style={{ marginBottom: 0 }}>
+              Colored by how days felt, not how much you wrote — see the emotional big picture at a glance.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="segmented">
+              <button type="button" className={moodRangeMode === '6m' ? 'active' : ''} onClick={() => setMoodRangeMode('6m')}>6 months</button>
+              <button type="button" className={moodRangeMode === '12m' ? 'active' : ''} onClick={() => setMoodRangeMode('12m')}>12 months</button>
+              <button type="button" className={moodRangeMode === 'year' ? 'active' : ''} onClick={() => setMoodRangeMode('year')}>Year</button>
+            </div>
+            {moodRangeMode === 'year' && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                <button type="button" className="icon-btn" onClick={() => setMoodYear((y) => y - 1)} aria-label="Previous mood heatmap year"><ChevronLeft size={18} /></button>
+                <span className="pill pill-mono">{moodYear}</span>
+                <button type="button" className="icon-btn" onClick={() => setMoodYear((y) => y + 1)} aria-label="Next mood heatmap year"><ChevronRight size={18} /></button>
+              </div>
+            )}
+          </div>
+        </div>
+        <MoodHeatmap
+          entries={entries}
+          startDate={moodRange.start}
+          endDate={moodRange.end}
+          today={today}
+          weekStart={settings.weekStart}
+          periodNoun={moodRangeMode === 'year' ? 'year' : moodRangeMode === '6m' ? '6 months' : '12 months'}
+          onSelectDate={(d) => openLogDate(d)}
+        />
+      </div>
+
       {topTags.length > 0 && (
         <div className="card card-pad">
           <h2 className="section-card-title">Recurring themes &amp; tags</h2>
@@ -324,7 +369,6 @@ export function InsightsPage() {
   );
 }
 
-import { useOpenLogDate } from '../../lib/hooks';
 import type { JournalEntry, JournalSettings } from '../../lib/types';
 function OpenDateHeatmap({ entries, range, today, settings }: { entries: JournalEntry[]; range: { start: string; end: string }; today: string; settings: JournalSettings }) {
   const openDate = useOpenLogDate();
