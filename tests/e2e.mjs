@@ -725,8 +725,10 @@ async function run() {
 
     // Landing action statement and demo link
     await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-    assert((await page.locator('.hero-action-line').textContent()).trim() === 'Own your time.', 'Hero shows action statement "Own your time."');
+    assert((await page.locator('.hero-action-line').textContent()).trim() === 'Own your time. Log every day.', 'Hero shows action statement "Own your time. Log every day."');
     assert((await page.locator('a.hero-demo-link[href="/demo"]').count()) === 1, 'Landing hero links to interactive /demo');
+    const spreadTexts = await page.locator('.spread-year-text').allTextContents();
+    assert(spreadTexts.length === 5 && spreadTexts[4].includes('New year') && new Set(spreadTexts.slice(0, 4)).size === 4, 'Hero shows a New Year line for today and 4 distinct randomized past-year lines');
 
     // Heatmap clicks jump to Five-Year Log root with exact year visible even outside current span
     const hmCtx = await browser.newContext({ viewport: { width: 1440, height: 960 } });

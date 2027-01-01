@@ -30,13 +30,37 @@ import { AppLink, SmartLink } from '../components/AppLink';
 import { ShortcutsModal } from '../components/ShortcutsModal';
 import { ACCENT_THEMES } from '../lib/types';
 
-const SAMPLE_SPREAD = [
-  'Moved into a flat on Alder St. Sunny mornings.',
-  'Started the new job. Nervous, but good.',
-  'River walk and train tickets booked.',
-  'Pasta, a call with Sam, early night.',
-  'Today goes here.',
+const TODAY_NEW_YEAR_LINE = 'New year, clean page — writing the first line.';
+
+const PAST_NEW_YEAR_POOL = [
+  'First light of the year on a clean kitchen counter.',
+  'Stayed up too late, woke up hopeful anyway.',
+  'Wrote three resolutions and crossed out the dramatic one.',
+  'Called my sister before noon — first call of the year.',
+  'Long walk in cold air, hot coffee after.',
+  'Found last year’s list in an old coat pocket. Half came true.',
+  'Quiet house, snow outside, new planner open.',
+  'Promised less rushing. Starting with breakfast.',
+  'Moved the furniture around to start fresh.',
+  'Rain on New Year’s morning. Soup on the stove.',
+  'One year wiser, or so I tell myself.',
+  'Small goal this year: keep writing, even boring days.',
+  'Went to bed before midnight and didn’t miss the noise.',
+  'New year, same favorite mug. That feels like something.',
+  'Decluttered one shelf and felt ten pounds lighter.',
+  'Took my first January photo — gray sky, good light.',
+  'Spent New Year’s with old friends and long stories.',
+  'Wrote down one word for the year: steady.',
 ];
+
+function pickDistinctRandom(pool: string[], count: number): string[] {
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, count);
+}
 
 export function LandingPage() {
   const navigate = useNavigate();
@@ -55,6 +79,7 @@ export function LandingPage() {
   const [selectedOffset, setSelectedOffset] = useState(0);
   const [activeRow, setActiveRow] = useState(4);
   const [firstLine, setFirstLine] = useState('');
+  const [pastYearLines] = useState<string[]>(() => pickDistinctRandom(PAST_NEW_YEAR_POOL, 4));
   const [savingFirst, setSavingFirst] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
@@ -126,6 +151,7 @@ export function LandingPage() {
           <nav className="landing-links" aria-label="Main sections">
             <a href="#how-it-works">How it works</a>
             <a href="#features">Features</a>
+            <SmartLink target={{ href: '/demo', external: false }} className="nav-demo-link">Demo</SmartLink>
             <a href="#privacy">Privacy</a>
             <SmartLink target={docsTarget()}>Docs</SmartLink>
           </nav>
@@ -158,21 +184,19 @@ export function LandingPage() {
                 <span className="hero-year-accent">{baseYear - 5}</span> is as far behind as{' '}
                 <span className="hero-year-accent">{baseYear + 5}</span> is ahead.
               </h1>
-              <p className="hero-action-line">Own your time.</p>
+              <p className="hero-action-line">Own your time. Log every day.</p>
               <p className="hero-subtitle compact-sub">
-                A five-year journal in your browser. Write a line today; read it on the same date next year.
+                Look back and see where your time went. A private five-year journal right in your browser.
               </p>
               <div className="hero-ctas">
                 <SmartLink target={appTarget()} className="btn btn-primary btn-lg">
                   Start writing <ArrowRight size={17} />
                 </SmartLink>
+                <SmartLink target={{ href: '/demo', external: false }} className="btn btn-lg btn-hero-demo hero-demo-link">
+                  Try the demo <ArrowRight size={17} />
+                </SmartLink>
                 <SmartLink target={appTarget('?tour=1')} className="btn btn-secondary btn-lg">
                   Take a tour
-                </SmartLink>
-              </div>
-              <div>
-                <SmartLink target={{ href: '/demo', external: false }} className="hero-demo-link">
-                  Try the interactive demo →
                 </SmartLink>
               </div>
 
@@ -223,7 +247,7 @@ export function LandingPage() {
                       title={`Preview ${year}`}
                     >
                       <span className="spread-year-num">{year}</span>
-                      <span className="spread-year-text">{SAMPLE_SPREAD[idx]}</span>
+                      <span className="spread-year-text">{idx === 4 ? TODAY_NEW_YEAR_LINE : pastYearLines[idx]}</span>
                     </button>
                   ))}
                 </div>
@@ -233,7 +257,7 @@ export function LandingPage() {
                     id="first-line-input"
                     value={firstLine}
                     onChange={(e) => setFirstLine(e.target.value)}
-                    placeholder="What happened today?"
+                    placeholder={mmdd === '01-01' ? 'Your first line of the new year…' : 'What happened today?'}
                     maxLength={400}
                   />
                   <div className="spread-composer-footer">
