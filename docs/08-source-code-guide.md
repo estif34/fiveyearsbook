@@ -20,7 +20,7 @@ This guide helps you navigate the codebase and make clean contributions. Start w
    ```
 5. Commit with clear conventional prefixes (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `test:`) and open a pull request into `main`.
 
-GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, and the Chromium E2E suite on every PR and push to `main`. Pushes to `main` also deploy Cloudflare (via Git integration) and GitHub Pages (`.github/workflows/deploy-pages.yml`).
+GitHub Actions (`.github/workflows/ci.yml`) runs typecheck, unit tests, build, and the Chromium E2E suite on every PR and push to `main`. Pushes to `main` also deploy automatically to **Cloudflare Workers Static Assets** (`fiveyearsbook.com` and `app.fiveyearsbook.com`, via Git integration).
 
 ## Module map
 

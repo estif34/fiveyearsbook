@@ -110,7 +110,7 @@ Fiveyearsbook ships one bundle that serves landing, app, and docs across domains
 
 ```
 fiveyearsbook/
-├── .github/workflows/     # ci.yml and deploy-pages.yml
+├── .github/workflows/     # ci.yml (tests & build) and indexnow seo workflow
 ├── docs/                  # Canonical Markdown docs (rendered at /docs and on GitHub)
 ├── public/                # Static files copied verbatim into dist/ (favicon, icons, _headers, etc.)
 ├── scripts/               # Node utilities: verify-sqlite-export, generate-icons, capture-screenshots

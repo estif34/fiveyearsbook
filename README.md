@@ -5,7 +5,6 @@
 Fiveyearsbook is a local-first, open-source **five-year journal diary**. It follows the paper five-year diary format — each date holds five years of entries — and adds instant search, recurring questions, custom start years, analytics, heatmaps, and portable SQLite backups.
 
 [![CI](https://github.com/estif34/fiveyearsbook/actions/workflows/ci.yml/badge.svg)](https://github.com/estif34/fiveyearsbook/actions/workflows/ci.yml)
-[![Deploy GitHub Pages](https://github.com/estif34/fiveyearsbook/actions/workflows/deploy-pages.yml/badge.svg)](https://github.com/estif34/fiveyearsbook/actions/workflows/deploy-pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-17746d.svg)](LICENSE)
 
 ### Links
@@ -14,7 +13,7 @@ Fiveyearsbook is a local-first, open-source **five-year journal diary**. It foll
 | --- | --- |
 | **Production** | Landing: **[fiveyearsbook.com](https://fiveyearsbook.com)** · App: **[app.fiveyearsbook.com](https://app.fiveyearsbook.com)** · Docs: **[fiveyearsbook.com/docs](https://fiveyearsbook.com/docs)** |
 | **Interactive demo** | **[fiveyearsbook.com/demo](https://fiveyearsbook.com/demo)** — explore with sample data in an isolated in-memory sandbox (never touches a real journal) |
-| **Preview mirror (GitHub Pages)** | [estif34.github.io/fiveyearsbook](https://estif34.github.io/fiveyearsbook/) |
+| **Hosting / deployment** | Cloudflare Workers Static Assets — auto-deploys from `main` to `fiveyearsbook.com` and `app.fiveyearsbook.com` |
 | **Source repository** | [github.com/estif34/fiveyearsbook](https://github.com/estif34/fiveyearsbook) |
 
 ---

@@ -218,20 +218,17 @@ Code alone cannot add a new domain to Google's index. Do these once:
 
 **Check indexing status:** search `site:fiveyearsbook.com` on Google. Brand-name queries (`"fiveyearsbook"`) typically index within hours to a few days after `Request Indexing`; broad keywords (`"five year journal"`) are competitive and depend on content and backlinks over weeks.
 
-## GitHub Pages (preview mirror)
+## Subpath self-hosting (optional `VITE_BASE`)
 
-`.github/workflows/deploy-pages.yml` automatically publishes to GitHub Pages on pushes to `main`:
+Production is hosted on **Cloudflare Workers Static Assets** at the root of `fiveyearsbook.com` and `app.fiveyearsbook.com`, deployed automatically from `main`. Forks can also deploy directly to their own Cloudflare project (or Netlify/Vercel — config files for both are included) from `main` without any extra workflow.
 
-- Builds with `VITE_BASE=/fiveyearsbook/` so assets, manifest, and `sw.js` live under `/fiveyearsbook/`.
-- Copies `index.html` to `404.html` so client-side routes work when GitHub Pages serves 404 fallback.
-- Default URL: `https://estif34.github.io/fiveyearsbook/` (app at `/fiveyearsbook/app`, DOCS at `/fiveyearsbook/docs`).
+If you ever host under a subpath (for example `https://example.com/journal/`), the Vite base is configurable at build time via `VITE_BASE`:
 
-To enable on a new fork:
+```bash
+VITE_BASE=/journal/ npm run build
+```
 
-1. Run `gh api repos/<owner>/<repo>/pages --method POST -f build_type=workflow` (or **Settings → Pages → Source → GitHub Actions**).
-2. Keep `deploy-pages.yml` and `ci.yml` unchanged.
-
-Do not commit a `public/CNAME` file unless you are intentionally pointing a custom domain at GitHub Pages (and note GitHub Pages natively binds only one custom domain per site, which is why a single Cloudflare/Netlify/Vercel project is better for both root and `app` subdomain).
+This adjusts asset URLs, the web app manifest, and the service worker `scope` so client-side routing and offline caching work beneath the subpath.
 
 ## Android PWA system bars note
 
