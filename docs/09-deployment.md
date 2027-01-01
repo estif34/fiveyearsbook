@@ -276,4 +276,4 @@ Notes:
 
 - **How "users" are counted:** there is no sign-in, so a user means a browser/installation identified by an anonymous localStorage UUID (`vid`), deduplicated per day with `COUNT(DISTINCT vid)`. `first_entry` counts browsers that saved their first non-sample journal entry.
 - **No entry data leaves the browser.** Only allowlisted event names and coarse route groups are accepted (`src/lib/telemetrySchema.ts`). IP addresses are never written to D1; only a 2-letter country code is stored.
-- **Opt-out & self-hosting:** users can turn reporting off in **Settings → Anonymous usage counts**, via browser **Do Not Track**, or at build time with `VITE_TELEMETRY=off`. Full details are documented in [Privacy & security](./06-privacy-and-security.md#anonymous-usage-counts-how-the-owner-measures-usage).
+- **Scope & opt-out:** reporting runs in the background on official production domains only (no Settings UI toggle), respects browser **Do Not Track**, and can be disabled at build time with `VITE_TELEMETRY=off`. Full details are documented in [Privacy & security](./06-privacy-and-security.md#anonymous-usage-counts-how-the-owner-measures-usage).

@@ -35,9 +35,7 @@ Configured in **Settings → Five-Year Log start year**. Let `Y` be the current 
 | Preset (`spanPreset`) | Range | Notes |
 | --- | --- | --- |
 | `next-starting-this` (default) | `Y` … `Y+4` | This year is Year 1 of 5 — today's year comes first. |
-| `past-ending-this` | `Y-4` … `Y` | Today is in Year 5 of 5. |
-| `past-complete` | `Y-5` … `Y-1` | Five complete past calendar years. |
-| `next-starting-next` | `Y+1` … `Y+5` | Five years starting next year. |
+| `past-ending-this` | `Y-4` … `Y` | Past 5 years including this year (this year is Year 5 of 5). |
 | `custom` | `S` … `S+4` | `customStartYear` is clamped to 100–9999; span end is clamped visually to four-digit years. |
 
 ### Shifting temporarily

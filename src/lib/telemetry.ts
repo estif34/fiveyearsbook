@@ -3,7 +3,7 @@
  *
  * - Only active on production fiveyearsbook.com / app.fiveyearsbook.com hosts.
  * - Never runs on localhost, GitHub Pages mirrors, or preview domains.
- * - Respects Settings opt-out (fyb.telemetry.optOut.v1) and browser Do Not Track.
+ * - Respects browser Do Not Track and any prior locally stored opt-out flag.
  * - Sends strictly { e, r, vid } to same-origin POST /api/t with credentials omitted.
  * - Never throws, never blocks UI, and never includes journal content or query params.
  */
@@ -18,7 +18,7 @@ import {
 } from './telemetrySchema';
 import { APP_DOMAIN, MAIN_DOMAIN, isAppRoute, isAppSubdomain } from './urls';
 
-export const TELEMETRY_OPT_OUT_KEY = 'fyb.telemetry.optOut.v1';
+const LEGACY_OPT_OUT_KEY = 'fyb.telemetry.optOut.v1';
 const VID_KEY = 'fyb.telemetry.vid.v1';
 const FIRST_ENTRY_KEY = 'fyb.telemetry.firstEntry.v1';
 const LAST_ACTIVE_DAY_KEY = 'fyb.telemetry.lastActiveDay.v1';
@@ -41,10 +41,6 @@ export function isTelemetryHost(): boolean {
   return ALLOWED_HOSTS.has(window.location.hostname);
 }
 
-export function getTelemetryOptOut(): boolean {
-  return safeStorage('local')?.getItem(TELEMETRY_OPT_OUT_KEY) === '1';
-}
-
 export function isDntActive(): boolean {
   if (typeof navigator === 'undefined') return false;
   return navigator.doNotTrack === '1' || (navigator as Navigator & { msDoNotTrack?: string }).msDoNotTrack === '1';
@@ -52,23 +48,10 @@ export function isDntActive(): boolean {
 
 export function isTelemetryEnabled(): boolean {
   if (!isTelemetryHost()) return false;
-  if (getTelemetryOptOut()) return false;
+  // Honor any local opt-out flag set before the toggle was removed, so prior choices stay respected.
+  if (safeStorage('local')?.getItem(LEGACY_OPT_OUT_KEY) === '1') return false;
   if (isDntActive()) return false;
   return true;
-}
-
-export function setTelemetryOptOut(optOut: boolean): void {
-  const local = safeStorage('local');
-  if (!local) return;
-  if (optOut) {
-    local.setItem(TELEMETRY_OPT_OUT_KEY, '1');
-    // Remove the anonymous identifier from this device immediately.
-    local.removeItem(VID_KEY);
-    local.removeItem(LAST_ACTIVE_DAY_KEY);
-    safeStorage('session')?.removeItem(SESSION_OPEN_KEY);
-  } else {
-    local.removeItem(TELEMETRY_OPT_OUT_KEY);
-  }
 }
 
 function getOrCreateVid(): string | null {

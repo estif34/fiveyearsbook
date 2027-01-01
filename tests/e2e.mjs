@@ -155,7 +155,7 @@ async function run() {
 
     // Restore default preset for remaining checks
     await page.goto(`${BASE}/app/settings`, { waitUntil: 'networkidle' });
-    await page.click('.preset-option:has-text("This year + past 4 years")');
+    await page.click('.preset-option:has-text("Past 5 years including this year")');
     await waitForSavedLocally(page);
 
     console.log('\n[3b] Default starting-this-year span, top quick entry, and newest-on-top');

@@ -238,14 +238,8 @@ export function computeSpan(preset: SpanPreset, customStartYear: number, now: Da
     case 'past-ending-this':
       startYear = current - 4;
       break;
-    case 'past-complete':
-      startYear = current - 5;
-      break;
     case 'next-starting-this':
       startYear = current;
-      break;
-    case 'next-starting-next':
-      startYear = current + 1;
       break;
     case 'custom':
       startYear = Math.min(9999, Math.max(100, Math.round(customStartYear) || current));

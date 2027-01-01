@@ -54,13 +54,14 @@ Each reporting browser generates one random UUID (`crypto.randomUUID()`) and sto
 
 Events are written to a **Cloudflare D1** SQLite table (`telemetry_events`) with columns `day`, `ts`, `host`, `event`, `route`, `vid`, and `country` — nothing else. Tables are created automatically by the Worker, and rows older than **400 days** are pruned automatically so tables stay small.
 
-### How to turn it off
+### How reporting is controlled
 
-Any of these stops reporting immediately:
+Usage counts run silently in the background on the official production sites (there is no toggle for them in the app's Settings). They are controlled by:
 
-1. **In the app:** open **Settings → Anonymous usage counts → Off**. This also **deletes the random ID (`fyb.telemetry.vid.v1`) from your browser immediately**.
-2. **Browser Do Not Track:** enable **Do Not Track** in your browser settings. Fiveyearsbook checks `navigator.doNotTrack` and sends nothing when it is on.
-3. **Self-hosting / compiling:** build with `VITE_TELEMETRY=off` to disable reporting in code for your deployment.
+1. **Browser Do Not Track:** enable **Do Not Track** in your browser settings. Fiveyearsbook checks `navigator.doNotTrack` and sends nothing when it is on. Anyone who saved an opt-out flag in `localStorage` under an earlier build (`fyb.telemetry.optOut.v1`) also stays opted out.
+2. **Self-hosting / compiling:** build with `VITE_TELEMETRY=off` to disable reporting in code for your deployment.
+
+The random ID is stored only in your browser's `localStorage` (`fyb.telemetry.vid.v1`); clearing site data in your browser removes it.
 
 Additional guarantees:
 

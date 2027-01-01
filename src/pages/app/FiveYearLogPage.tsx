@@ -533,10 +533,8 @@ export function FiveYearLogPage() {
 
 function presetLabel(preset: string): string {
   switch (preset) {
-    case 'past-ending-this': return 'past 5 years';
-    case 'past-complete': return 'five complete past years';
+    case 'past-ending-this': return 'past 5 years incl. this year';
     case 'next-starting-this': return 'starting this year';
-    case 'next-starting-next': return 'next five years';
     case 'custom': return 'custom';
     default: return '';
   }

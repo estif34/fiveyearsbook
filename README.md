@@ -33,13 +33,13 @@ Fiveyearsbook is a local-first, open-source **five-year journal diary**. It foll
 ## Features
 
 - **Five-Year Log as the main page** — one month and day across five years, Stack layout by default with Columns toggle, `?date=` deep links, and `T` / `[` / `]` navigation shortcuts.
-- **Configurable start year** — defaults to five years starting this year (current year is Year 1); also this year + past 4 years, five complete past years, next five years, or any custom start year, with temporary ±5-year window shifting.
+- **Configurable start year** — three focused options: five years starting this year (default, current year is Year 1), past 5 years including this year, or any custom start year, with temporary ±5-year window shifting.
 - **Past, present & future notes** — fill in missed days, browse *On This Day* across all years, explore past years by month, and write time-capsule notes to future dates (excluded from streaks).
 - **366 recurring daily questions** keyed by `MM-DD` so the same question returns on the same date each year (plus custom rotating questions or free writing).
 - **Fuzzy search** — typo-tolerant (Damerau-Levenshtein with transpositions), prefix and exact-phrase ranking, year/tag filters, and matched-word highlighting.
 - **Reflection analytics** — current and longest streaks, year progress %, ISO-8601 or simple week badges (`W1`–`W53`), five-year span progress, word counts, mood and weekday charts, and a GitHub-style heatmap (year / 6 months / 12 months; entries or words).
 - **Backups (Actual Budget style)** — `.zip` containing a real **SQLite** database plus a SHA-256 manifest, with optional **AES-256-GCM password encryption** (PBKDF2-SHA-256, 310k iterations). Isolated preview before import, Merge or Replace modes, JSON and Markdown exports, and 20 rolling local snapshots plus gentle 14-day backup reminders.
-- **Local-first privacy** — real SQLite database in the browser (`sql.js` WASM) persisted to IndexedDB. No accounts, no server-side journal storage, no entry data ever uploaded. Optional-off anonymous usage counters (no cookies, no entry content; opt-out in Settings or via Do Not Track).
+- **Local-first privacy** — real SQLite database in the browser (`sql.js` WASM) persisted to IndexedDB. No accounts, no server-side journal storage, no entry data ever uploaded. Anonymous usage counters (no cookies, no entry content; Do Not Track respected).
 - **Encrypted Vault & PIN lock** — optional AES-256-GCM encryption of the database at rest in IndexedDB with passphrase unlock, auto-lock timer, and Lock button (plus a lightweight PIN screen-lock mode). Storage health card uses `navigator.storage.persist()` and quota estimates to guard against browser eviction.
 - **Six themes in light & dark** — Teal (default), Indigo, Forest, Plum, Burgundy, and Ink on warm paper and warm charcoal surfaces (no orange, no pure white/black).
 - **Installable offline app (PWA)** — install on desktop/mobile with the pen icon and journal offline; service worker precaches app shell and SQLite WASM.
@@ -52,7 +52,7 @@ There is no sign-in, so Fiveyearsbook does not count logins. Instead, the Cloudf
 - **What is counted:** page views (coarse route groups like `landing`, `docs`, `log`, `insights` — never raw query strings such as `?date=`), daily active devices, app opens, **first real journal entry saved** (once per browser, excluding sample data), backups exported, encrypted vaults enabled, and PWA installs.
 - **How "a user" is counted:** a random UUID stored in `localStorage` on that browser (`vid`), deduplicated with `COUNT(DISTINCT vid)`. Without accounts this counts browsers/devices, not verified people across devices.
 - **What is never sent:** entry text, prompts, journal dates, tags, moods, word counts, or cookies. IP addresses are never written to D1 (only a 2-letter country code from Cloudflare's edge).
-- **User control:** respects browser **Do Not Track**, only runs on the official `fiveyearsbook.com` / `app.fiveyearsbook.com` domains (never localhost or GitHub Pages mirrors), has a **Settings → Anonymous usage counts** opt-out switch that immediately deletes the local ID, and can be compiled out entirely with `VITE_TELEMETRY=off`.
+- **Scope & browser signal:** only runs on the official `fiveyearsbook.com` / `app.fiveyearsbook.com` domains (never localhost or GitHub Pages mirrors), respects browser **Do Not Track** (and any local opt-out flag set by an earlier build), and can be compiled out entirely with `VITE_TELEMETRY=off`. There is no user-facing toggle in Settings.
 - **Setup & viewing:** see [Deployment → Anonymous usage analytics](docs/09-deployment.md#anonymous-usage-analytics-cloudflare-d1). It is inert (503 / 404 no-ops) until both a `STATS_DB` D1 binding and a `STATS_PASSWORD` secret are configured.
 
 ## Quick start

@@ -32,7 +32,7 @@ import type { AppearanceSettings, EntryFontSize, ThemeMode } from '../../lib/typ
 import { ACCENT_THEMES } from '../../lib/types';
 import { computeBackupReminder, formatLastBackupLabel, getLastBackupAtMs, getNonEmptyEntryCount, recordBackupCompleted } from '../../lib/backupReminder';
 import { canPromptInstall, isRunningStandalone, promptInstall, subscribeInstallPrompt } from '../../lib/installPrompt';
-import { getTelemetryOptOut, isDntActive, isTelemetryHost, sendTelemetry, setTelemetryOptOut } from '../../lib/telemetry';
+import { sendTelemetry } from '../../lib/telemetry';
 
 export function SettingsPage() {
   const {
@@ -110,10 +110,8 @@ export function SettingsPage() {
 
   const thisYear = new Date().getFullYear();
   const presetList: { preset: SpanPreset; title: string; desc: string }[] = [
-    { preset: 'next-starting-this', title: 'Five years starting this year (default)', desc: `${thisYear} is Year 1 — today's year comes first.` },
-    { preset: 'past-ending-this', title: 'This year + past 4 years', desc: `${thisYear - 4} – ${thisYear}: this year is Year 5.` },
-    { preset: 'past-complete', title: 'Five complete past years', desc: 'Five finished years before this one.' },
-    { preset: 'next-starting-next', title: 'The next five years', desc: 'Five years ahead, starting next year.' },
+    { preset: 'next-starting-this', title: 'Five years starting this year (default)', desc: `${thisYear} – ${thisYear + 4}: this year is Year 1.` },
+    { preset: 'past-ending-this', title: 'Past 5 years including this year', desc: `${thisYear - 4} – ${thisYear}: this year is included.` },
     { preset: 'custom', title: 'Custom start year', desc: 'Pick any starting year.' },
   ];
 
@@ -490,14 +488,6 @@ export function SettingsPage() {
 
         <VaultSettingsCard />
         <StorageHealthCard />
-
-        <section className="settings-card" aria-labelledby="usage-counts-heading">
-          <div className="settings-card-head">
-            <h2 id="usage-counts-heading">Anonymous usage counts</h2>
-            <p>Helps us understand how many people use Fiveyearsbook — never what they write.</p>
-          </div>
-          <UsageCountsRow />
-        </section>
 
         {/* EXPORT & IMPORT */}
         <section className="settings-card" id="backups" aria-labelledby="backups-heading">
@@ -971,59 +961,6 @@ export function SettingsPage() {
         <label className="field-label" htmlFor="erase-confirm-input" style={{ marginTop: 14 }}>Type ERASE to confirm</label>
         <input id="erase-confirm-input" className="input" value={eraseConfirmText} onChange={(e) => setEraseConfirmText(e.target.value)} placeholder="ERASE" />
       </Modal>
-    </div>
-  );
-}
-
-function UsageCountsRow() {
-  const [optOut, setOptOut] = useState<boolean>(() => getTelemetryOptOut());
-  const enabled = !optOut;
-  const dnt = isDntActive();
-  const onProdHost = isTelemetryHost();
-
-  return (
-    <div className="setting-row">
-      <div>
-        <div className="setting-row-label">Send anonymous usage counts</div>
-        <div className="setting-row-desc">
-          Sends only a small event name (page view, app open, first entry saved, backup exported, vault enabled, app installed) with a random ID kept in this browser so one device counts once per day. Never sends entry text, dates, moods, tags, or page URLs with query parameters. Your browser's Do Not Track setting is always respected.
-          {dnt ? (
-            <span style={{ display: 'block', marginTop: 6, color: 'var(--accent-text, #17746d)' }}>
-              Do Not Track is enabled in your browser — nothing is being sent.
-            </span>
-          ) : !onProdHost ? (
-            <span style={{ display: 'block', marginTop: 6 }}>
-              Counts are only sent from the official production domains (never on localhost or mirrors).
-            </span>
-          ) : null}
-        </div>
-      </div>
-      <div className="setting-row-control">
-        <div className="segmented" style={{ width: '100%' }}>
-          <button
-            type="button"
-            className={enabled ? 'active' : ''}
-            aria-pressed={enabled}
-            onClick={() => {
-              setTelemetryOptOut(false);
-              setOptOut(false);
-            }}
-          >
-            On
-          </button>
-          <button
-            type="button"
-            className={!enabled ? 'active' : ''}
-            aria-pressed={!enabled}
-            onClick={() => {
-              setTelemetryOptOut(true);
-              setOptOut(true);
-            }}
-          >
-            Off
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

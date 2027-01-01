@@ -137,9 +137,7 @@ describe('date utilities', () => {
   it('computes all five-year span presets for 2026', () => {
     const now = new Date(2026, 5, 15); // June 15, 2026
     expect(computeSpan('past-ending-this', 0, now).years).toEqual([2022, 2023, 2024, 2025, 2026]);
-    expect(computeSpan('past-complete', 0, now).years).toEqual([2021, 2022, 2023, 2024, 2025]);
     expect(computeSpan('next-starting-this', 0, now).years).toEqual([2026, 2027, 2028, 2029, 2030]);
-    expect(computeSpan('next-starting-next', 0, now).years).toEqual([2027, 2028, 2029, 2030, 2031]);
     expect(computeSpan('custom', 2019, now)).toMatchObject({ startYear: 2019, endYear: 2023, label: '2019 – 2023' });
     // Clamp crazy custom start years
     expect(computeSpan('custom', 50, now).startYear).toBe(100);

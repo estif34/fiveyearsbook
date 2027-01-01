@@ -14,10 +14,8 @@ export interface JournalEntry {
 }
 
 export type SpanPreset =
-  | 'past-ending-this' // Y-4 … Y (today is the last column)
-  | 'past-complete' // Y-5 … Y-1 (five complete past years)
+  | 'past-ending-this' // Y-4 … Y (past 5 years including this year)
   | 'next-starting-this' // Y … Y+4 (five years starting this year)
-  | 'next-starting-next' // Y+1 … Y+5 (the next five years ahead)
   | 'custom';
 
 export type PromptMode = 'classic' | 'custom' | 'off';

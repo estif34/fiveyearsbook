@@ -16,7 +16,7 @@ Source code is available under the MIT license at [github.com/estif34/fiveyearsb
 | Feature | How it works |
 | --- | --- |
 | **Five-Year Log** | Main screen of the app. Shows one month and day across five consecutive years, with Stack (one card per year) or Columns layout. |
-| **Configurable start year** | Past five years ending this year, five complete past years, starting this year, next five years, or any custom start year. Windows can also be shifted temporarily by ±5 years. |
+| **Configurable start year** | Five years starting this year (default), past five years including this year, or any custom start year. Windows can also be shifted temporarily by ±5 years. |
 | **Past & future writing** | Write in blank past dates, browse *On This Day* across all years in your archive, or leave future notes (time capsules) for specific dates. |
 | **Recurring daily questions** | 366 prompts keyed by `MM-DD` (including Feb 29), so the same question returns on the same date every year. Custom rotating questions or free writing also supported. |
 | **Fuzzy search** | Searches entries, prompts, and tags with typo tolerance, prefix matching, and exact-phrase ranking. Highlights matched words in the entry. |

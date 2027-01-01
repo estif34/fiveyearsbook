@@ -62,7 +62,7 @@ export function normalizeTags(tags: unknown): string[] {
 
 export function sanitizeSettings(raw: Partial<JournalSettings> | null | undefined): JournalSettings {
   const merged: JournalSettings = { ...DEFAULT_JOURNAL_SETTINGS, ...(raw || {}) };
-  const validPresets = ['past-ending-this', 'past-complete', 'next-starting-this', 'next-starting-next', 'custom'];
+  const validPresets = ['past-ending-this', 'next-starting-this', 'custom'];
   if (!validPresets.includes(merged.spanPreset)) merged.spanPreset = DEFAULT_JOURNAL_SETTINGS.spanPreset;
   if (!Number.isFinite(merged.customStartYear)) merged.customStartYear = DEFAULT_JOURNAL_SETTINGS.customStartYear;
   merged.customStartYear = Math.min(9999, Math.max(100, Math.round(merged.customStartYear)));
