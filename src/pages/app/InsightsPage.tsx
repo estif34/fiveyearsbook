@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Flame, Sparkles, Trophy } from 'lucide-react';
 import { useJournal } from '../../context/JournalContext';
 import { useToast } from '../../context/ToastContext';
-import { Heatmap } from '../../components/Heatmap';
 import { MoodHeatmap } from '../../components/MoodHeatmap';
 import { useOpenLogDate } from '../../lib/hooks';
 import { AppLink } from '../../components/AppLink';
@@ -34,8 +33,6 @@ export function InsightsPage() {
   const now = new Date();
   const thisYear = now.getFullYear();
 
-  const [heatYear, setHeatYear] = useState(thisYear);
-  const [heatRangeMode, setHeatRangeMode] = useState<'year' | '6m' | '12m'>('year');
   const [moodRangeMode, setMoodRangeMode] = useState<'year' | '6m' | '12m'>('6m');
   const [moodYear, setMoodYear] = useState(thisYear);
   const openLogDate = useOpenLogDate();
@@ -69,12 +66,6 @@ export function InsightsPage() {
     const p = getYearProgress(y, now);
     return Math.min(100, Math.max(0, p.percent));
   });
-
-  const heatRange = heatRangeMode === 'year'
-    ? { start: `${heatYear}-01-01`, end: `${heatYear}-12-31` }
-    : heatRangeMode === '6m'
-      ? { start: addDays(today, -181), end: today }
-      : { start: addDays(today, -364), end: today };
 
   const moodRange = moodRangeMode === 'year'
     ? { start: `${moodYear}-01-01`, end: `${moodYear}-12-31` }
@@ -293,32 +284,6 @@ export function InsightsPage() {
       </div>
 
       <div className="card card-pad" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 18 }}>
-          <div>
-            <h2 className="section-card-title">Consistency heatmap</h2>
-            <p className="section-card-sub" style={{ marginBottom: 0 }}>
-              {heatRangeMode === 'year' ? `${heatYear} calendar year` : heatRangeMode === '6m' ? 'Past 6 months' : 'Past 12 months'} · click a day to open it
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-            <div className="segmented">
-              <button type="button" className={heatRangeMode === 'year' ? 'active' : ''} onClick={() => setHeatRangeMode('year')}>Year</button>
-              <button type="button" className={heatRangeMode === '6m' ? 'active' : ''} onClick={() => setHeatRangeMode('6m')}>6 months</button>
-              <button type="button" className={heatRangeMode === '12m' ? 'active' : ''} onClick={() => setHeatRangeMode('12m')}>12 months</button>
-            </div>
-            {heatRangeMode === 'year' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <button type="button" className="icon-btn" onClick={() => setHeatYear((y) => y - 1)} aria-label="Previous heatmap year"><ChevronLeft size={18} /></button>
-                <span className="pill pill-mono">{heatYear}</span>
-                <button type="button" className="icon-btn" onClick={() => setHeatYear((y) => y + 1)} aria-label="Next heatmap year"><ChevronRight size={18} /></button>
-              </div>
-            )}
-          </div>
-        </div>
-        <OpenDateHeatmap entries={entries} range={heatRange} today={today} settings={settings} />
-      </div>
-
-      <div className="card card-pad" style={{ marginBottom: 20 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
           <div>
             <h2 className="section-card-title">Mood heatmap</h2>
@@ -370,17 +335,3 @@ export function InsightsPage() {
 }
 
 import type { JournalEntry, JournalSettings } from '../../lib/types';
-function OpenDateHeatmap({ entries, range, today, settings }: { entries: JournalEntry[]; range: { start: string; end: string }; today: string; settings: JournalSettings }) {
-  const openDate = useOpenLogDate();
-  return (
-    <Heatmap
-      entries={entries}
-      startDate={range.start}
-      endDate={range.end}
-      today={today}
-      weekStart={settings.weekStart}
-      metric={settings.heatmapMetric}
-      onSelectDate={(d) => openDate(d)}
-    />
-  );
-}

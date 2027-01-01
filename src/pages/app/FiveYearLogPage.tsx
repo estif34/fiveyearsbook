@@ -494,11 +494,17 @@ export function FiveYearLogPage() {
                   </div>
                 )}
 
+                {!showEditor && columnEntries.length > 0 && (
+                  <button type="button" className="btn btn-ghost btn-sm year-col-add-more" onClick={() => openEditorFor(targetDate, false)}>
+                    <Plus size={13} /> {isFuture ? 'Add another note' : 'Add another memory'}
+                  </button>
+                )}
+
                 {columnEntries.map((entry: JournalEntry) => (
                   <EntryCard key={entry.id} entry={entry} compact={layout === 'columns'} />
                 ))}
 
-                {!showEditor && (columnEntries.length === 0 ? (
+                {!showEditor && columnEntries.length === 0 && (
                   isFuture ? (
                     <div className="blank-year-box future-box">
                       <span className="blank-year-icon"><Hourglass size={20} strokeWidth={1.6} /></span>
@@ -517,11 +523,7 @@ export function FiveYearLogPage() {
                       </button>
                     </div>
                   )
-                ) : (
-                  <button type="button" className="btn btn-ghost btn-sm year-col-add-more" onClick={() => openEditorFor(targetDate, false)}>
-                    <Plus size={13} /> {isFuture ? 'Add another note' : 'Add another memory'}
-                  </button>
-                ))}
+                )}
 
                 {monthDay === '02-29' && year % 4 !== 0 && (
                   <span className="leap-note">Non-leap year shown on Feb 28</span>

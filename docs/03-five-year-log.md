@@ -7,7 +7,7 @@ The Five-Year Log is the main page of the application.
 For the selected date, the log takes its **month and day (`MM-DD`)** and displays that month-day across five consecutive years (`startYear` through `startYear + 4`):
 
 - **Which date each card saves to:** each year card corresponds to `YYYY-MM-DD` for its year and the spread's month and day. Writing in the 2024 card saves to `2024-12-31`; writing in a 2031 card saves to `2031-12-31`.
-- **Multiple entries per day, newest on top:** you can write more than one entry for the same date (for example a morning and an evening entry). Entries for a date are shown **newest first** (most recently added at the top), and **Add another memory** (or **Write for today** inside the year card) opens the new editor **above** existing entries so you never have to scroll down to write a new one. Today's year card does not auto-open an editor on page load — you start writing with one click whenever you're ready.
+- **Multiple entries per day, newest on top:** you can write more than one entry for the same date (for example a morning and an evening entry). Entries for a date are shown **newest first** (most recently added at the top), and the **Add another memory** (or **Write for today**) button sits **above existing entries** and opens the new editor **above** existing entries so you never have to scroll down to write a new one. Today's year card does not auto-open an editor on page load — you start writing with one click whenever you're ready.
 - **Empty-content behavior:** saving an existing entry after clearing its text deletes that entry. An unsaved new entry that is still blank is not stored.
 
 ### Navigation and layout

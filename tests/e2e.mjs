@@ -193,6 +193,13 @@ async function run() {
     assert(cardTexts[0]?.includes('Second thought later in the day') && cardTexts[1]?.includes('First thought of the morning'), 'Newest entry for today renders above earlier entries of the day');
 
     // Inline Add another memory opens above cards and does not auto-show on load
+    const btnAboveCard = await ep.locator('.year-column.is-current-year .year-col-body').evaluate((body) => {
+      const btn = body.querySelector('.year-col-add-more');
+      const firstCard = body.querySelector('.entry-card');
+      if (!btn || !firstCard) return false;
+      return Boolean(btn.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    assert(btnAboveCard, 'Add another memory button sits above existing entries in a year card');
     await ep.locator('.year-column.is-current-year button:has-text("Add another memory")').click();
     await ep.waitForSelector('.year-column.is-current-year .entry-editor textarea');
     const bodyOrder = await ep.locator('.year-column.is-current-year .year-col-body').evaluate((body) => {
@@ -207,10 +214,11 @@ async function run() {
     // Mood heatmap on Insights
     await ep.click('.app-sidebar a[data-nav="insights"]');
     await ep.waitForSelector('.mood-landscape-strip');
+    assert(!(await ep.locator('h2:has-text("Consistency heatmap")').count()), 'Duplicate Consistency heatmap removed from Insights');
     assert((await ep.locator('.mood-cell-colored').count()) >= 1, 'Mood heatmap renders mood-colored cells for mood-logged days');
     assert((await ep.locator('.mood-legend-swatch').count()) >= 7, 'Mood heatmap legend shows mood colors and neutral states');
     assert((await ep.locator('.mood-landscape-strip').textContent()).includes('Bright'), 'Mood heatmap summary shows average mood label');
-    await ep.locator('button:has-text("12 months")').nth(1).click();
+    await ep.locator('button:has-text("12 months")').first().click();
     await spanCtx.close();
 
     console.log('\n[4] Light & dark mode persistence');

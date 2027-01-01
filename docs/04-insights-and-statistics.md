@@ -68,9 +68,9 @@ where `startOffset` is the weekday offset of January 1 relative to your configur
 
 The Insights span card shows a **5-segment bar** where each segment's fill is the percentage of that specific calendar year elapsed (`getYearProgress(year).percent`), so past years are full, the current year partially filled, and future years empty.
 
-## Heatmaps
+## Consistency heatmap (on Calendar & Heatmap)
 
-`buildHeatmap()` in `src/lib/stats.ts` builds columns of 7-day weeks starting on your configured week-start day.
+The activity/consistency heatmap lives on the **Calendar & heatmap** page (not duplicated on Insights). `buildHeatmap()` in `src/lib/stats.ts` builds columns of 7-day weeks starting on your configured week-start day.
 
 **Available windows:**
 
@@ -112,7 +112,7 @@ Not part of streaks, but part of Settings and the top bar: `computeBackupReminde
 
 ## Mood heatmap
 
-Directly below the **Consistency heatmap** sits a **Mood heatmap** designed for the emotional big picture rather than writing volume:
+On the **Insights** page, a **Mood heatmap** (below the summary cards and charts) shows the emotional big picture rather than writing volume — kept separate from the consistency heatmap on Calendar so nothing is duplicated:
 
 - **What each square means:** days are colored by their average logged mood using the five mood colors (**Heavy → Low → Okay → Good → Bright**). If a day has multiple mood-rated entries, the average is rounded to the nearest mood level. Unwritten days stay as plain empty squares; days where you **wrote without choosing a mood dot** show a small neutral dot so "no mood logged" is never confused with "no entry written."
 - **Ranges:** switch between **6 months** (default), **12 months**, and **Year** (with year arrows for the Year view).
